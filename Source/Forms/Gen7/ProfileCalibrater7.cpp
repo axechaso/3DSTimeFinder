@@ -94,13 +94,13 @@ void ProfileCalibrater7::search()
     u32 offsetRange = ui->textBoxOffsetRange->getUInt();
 
     auto *searcher = new ProfileSearcher7(dateTime, initialSeed, baseTick, baseOffset, tickRange, offsetRange);
-    connect(ui->pushButtonCancel, &QPushButton::clicked, this, [=] { searcher->cancelSearch(); });
+    disconnect(ui->pushButtonCancel, &QPushButton::clicked, nullptr, nullptr);
+    connect(ui->pushButtonCancel, &QPushButton::clicked, [searcher] { searcher->cancelSearch(); });
 
     ui->progressBar->setRange(0, searcher->getMaxProgress());
 
     auto *thread = QThread::create([=] { searcher->startSearch(); });
     connect(thread, &QThread::finished, thread, &QThread::deleteLater);
-    connect(ui->pushButtonCancel, &QPushButton::clicked, [searcher] { searcher->cancelSearch(); });
 
     auto *timer = new QTimer();
     connect(timer, &QTimer::timeout, [=] {

@@ -87,7 +87,7 @@ void Wild7::setupModel()
 
     ui->filter->setEncounterSlots({ "1", "2", "3", "4", "5", "6", "7", "8", "9", "10" });
 
-    ui->comboBoxGenderRatio->setup({ 255, 127, 191, 63, 31, 0, 254 });
+    ui->comboBoxGenderRatio->setup({ 255, 127, 31, 63, 191, 225, 0, 254 });
 
     ui->comboBoxEncounter->setup({ WildType::Grass, WildType::Fish });
 
@@ -148,7 +148,8 @@ void Wild7::search()
                                        static_cast<u8>(ui->comboBoxSynchNature->currentIndex()),
                                        static_cast<WildType>(ui->comboBoxEncounter->getCurrentByte()),
                                        ui->comboBoxGenderRatio->getCurrentByte(), profiles[ui->comboBoxProfiles->currentIndex()], filter);
-    connect(ui->pushButtonCancel, &QPushButton::clicked, this, [=] { searcher->cancelSearch(); });
+    disconnect(ui->pushButtonCancel, &QPushButton::clicked, nullptr, nullptr);
+    connect(ui->pushButtonCancel, &QPushButton::clicked, [searcher] { searcher->cancelSearch(); });
 
     ui->progressBar->setRange(0, searcher->getMaxProgress());
 
@@ -157,7 +158,6 @@ void Wild7::search()
 
     auto *thread = QThread::create([=] { searcher->startSearch(threads); });
     connect(thread, &QThread::finished, thread, &QThread::deleteLater);
-    connect(ui->pushButtonCancel, &QPushButton::clicked, [searcher] { searcher->cancelSearch(); });
 
     auto *timer = new QTimer();
     connect(timer, &QTimer::timeout, [=] {

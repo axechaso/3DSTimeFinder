@@ -162,7 +162,7 @@ void WildSearcher7::search(u64 epochStart, u64 epochEnd)
             result.setNature(synch ? synchNature : rngList.getValue() % 25);
 
             // This might be wrong, it's probably fine though
-            result.setGender((gender > 0 && gender < 254) ? (rngList.getValue() % 252 >= gender ? 1 : 2) : gender);
+            result.setGender((gender > 0 && gender < 254) ? (rngList.getValue() % 252 < (gender - 1)) : gender);
 
             if (filter.compare(result))
             {

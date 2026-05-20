@@ -177,7 +177,8 @@ void Event6::search()
                      ui->checkBoxYourID->isChecked());
     searcher->setHidden(ui->textBoxPID->getUInt(), ui->textBoxEC->getUInt());
     searcher->setIVTemplate(ivTemplate);
-    connect(ui->pushButtonCancel, &QPushButton::clicked, this, [=] { searcher->cancelSearch(); });
+    disconnect(ui->pushButtonCancel, &QPushButton::clicked, nullptr, nullptr);
+    connect(ui->pushButtonCancel, &QPushButton::clicked, [searcher] { searcher->cancelSearch(); });
 
     ui->progressBar->setRange(0, searcher->getMaxProgress());
 
@@ -186,7 +187,6 @@ void Event6::search()
 
     auto *thread = QThread::create([=] { searcher->startSearch(threads); });
     connect(thread, &QThread::finished, thread, &QThread::deleteLater);
-    connect(ui->pushButtonCancel, &QPushButton::clicked, [searcher] { searcher->cancelSearch(); });
 
     auto *timer = new QTimer();
     connect(timer, &QTimer::timeout, [=] {

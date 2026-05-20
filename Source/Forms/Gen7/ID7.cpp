@@ -142,7 +142,8 @@ void ID7::search()
     IDFilter filter(ui->textEditFilter->toPlainText().toStdString(), ui->textEditTSVFilter->toPlainText().toStdString(), type);
 
     auto *searcher = new IDSearcher7(start, end, frameStart, frameEnd, profiles[ui->comboBoxProfiles->currentIndex()], filter);
-    connect(ui->pushButtonCancel, &QPushButton::clicked, this, [=] { searcher->cancelSearch(); });
+    disconnect(ui->pushButtonCancel, &QPushButton::clicked, nullptr, nullptr);
+    connect(ui->pushButtonCancel, &QPushButton::clicked, [searcher] { searcher->cancelSearch(); });
 
     ui->progressBar->setRange(0, searcher->getMaxProgress());
 
@@ -151,7 +152,6 @@ void ID7::search()
 
     auto *thread = QThread::create([=] { searcher->startSearch(threads); });
     connect(thread, &QThread::finished, thread, &QThread::deleteLater);
-    connect(ui->pushButtonCancel, &QPushButton::clicked, [searcher] { searcher->cancelSearch(); });
 
     auto *timer = new QTimer();
     connect(timer, &QTimer::timeout, [=] {

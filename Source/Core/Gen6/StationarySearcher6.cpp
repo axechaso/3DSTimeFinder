@@ -171,7 +171,7 @@ void StationarySearcher6::search(u64 epochStart, u64 epochEnd)
 
             result.setNature(alwaysSynch ? synchNature : static_cast<u64>(rngList.getValue()) * 25 >> 32);
 
-            result.setGender((gender > 0 && gender < 254) ? (static_cast<u64>(rngList.getValue()) * 252 >> 32 < gender) : gender);
+            result.setGender((gender > 0 && gender < 254) ? (static_cast<u64>(rngList.getValue()) * 252 >> 32 < (gender - 1)) : gender);
 
             if (filter.compare(result))
             {

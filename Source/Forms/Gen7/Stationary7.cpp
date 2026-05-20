@@ -87,7 +87,7 @@ void Stationary7::setupModel()
 
     ui->filter->disableControls(Controls::EncounterSlots);
 
-    ui->comboBoxGenderRatio->setup({ 255, 127, 191, 63, 31, 0, 254 });
+    ui->comboBoxGenderRatio->setup({ 255, 127, 31, 63, 191, 225, 0, 254 });
 
     ui->textBoxStartFrame->setValues(InputType::Frame32Bit);
     ui->textBoxEndFrame->setValues(InputType::Frame32Bit);
@@ -147,7 +147,8 @@ void Stationary7::search()
         ui->checkBoxAbilityLock->isChecked() ? static_cast<u8>(ui->comboBoxAbilityLock->currentIndex()) : 255,
         static_cast<u8>(ui->comboBoxSynchNature->currentIndex()), ui->comboBoxGenderRatio->getCurrentByte(),
         ui->checkBoxAlwaysSynch->isChecked(), ui->checkBoxShinyLock->isChecked(), profiles[ui->comboBoxProfiles->currentIndex()], filter);
-    connect(ui->pushButtonCancel, &QPushButton::clicked, this, [=] { searcher->cancelSearch(); });
+    disconnect(ui->pushButtonCancel, &QPushButton::clicked, nullptr, nullptr);
+    connect(ui->pushButtonCancel, &QPushButton::clicked, [searcher] { searcher->cancelSearch(); });
 
     ui->progressBar->setRange(0, searcher->getMaxProgress());
 
@@ -156,7 +157,6 @@ void Stationary7::search()
 
     auto *thread = QThread::create([=] { searcher->startSearch(threads); });
     connect(thread, &QThread::finished, thread, &QThread::deleteLater);
-    connect(ui->pushButtonCancel, &QPushButton::clicked, [searcher] { searcher->cancelSearch(); });
 
     auto *timer = new QTimer();
     connect(timer, &QTimer::timeout, [=] {
