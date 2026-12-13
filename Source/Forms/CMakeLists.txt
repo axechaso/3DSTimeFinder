@@ -1,4 +1,4 @@
-project(3DSTimeFinder VERSION 1.1.0 LANGUAGES CXX)
+project(3DSTimeFinder VERSION 1.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -22,9 +22,6 @@ execute_process(
     OUTPUT_VARIABLE GIT_COMMIT
     OUTPUT_STRIP_TRAILING_WHITESPACE
 )
-
-add_definitions("-DGIT_BRANCH=${GIT_BRANCH}")
-add_definitions("-DGIT_COMMIT=${GIT_COMMIT}")
 
 configure_file(
     ${CMAKE_CURRENT_SOURCE_DIR}/version.h.in
