@@ -23,6 +23,7 @@
 #include <Core/Parents/IDResult.hpp>
 #include <Core/Parents/ProfileLoader.hpp>
 #include <Core/Util/IDType.hpp>
+#include <Forms/Controls/ProfileTrainerEditor.hpp>
 #include <Forms/Gen7/ProfileManager7.hpp>
 #include <Forms/Models/IDModel.hpp>
 #include <QMessageBox>
@@ -187,8 +188,7 @@ void ID7::profilesIndexChanged(int index)
         auto profile = profiles[index];
         ui->labelProfileOffsetValue->setText(QString::number(profile.getOffset()));
         ui->labelProfileTickValue->setText(QString::number(profile.getTick(), 16));
-        ui->labelProfileTIDValue->setText(QString::number(profile.getTID()));
-        ui->labelProfileSIDValue->setText(QString::number(profile.getSID()));
+        setProfileTrainerLabels(profile, ui->labelProfileTID, ui->labelProfileSID, ui->labelProfileTIDValue, ui->labelProfileSIDValue);
         ui->labelProfileGameValue->setText(QString::fromStdString(profile.getVersionString()));
         ui->labelProfileShinyCharmValue->setText(profile.getShinyCharm() ? "Yes" : "No");
 

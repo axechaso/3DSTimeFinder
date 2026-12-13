@@ -22,14 +22,15 @@
 
 #include <Core/Parents/ResultFilter.hpp>
 
-class WildResult;
-
 class WildFilter : public ResultFilter
 {
 public:
     WildFilter(const std::array<u8, 6> &minIV, const std::array<u8, 6> &maxIV, const std::vector<bool> &nature,
                const std::vector<bool> &hiddenPower, const std::vector<bool> &encounterSlots, u8 ability, u8 shiny, u8 gender);
-    bool compare(const WildResult &frame);
+    bool compareEncounterSlot(u8 slot) const
+    {
+        return encounterSlots[slot - 1];
+    }
 
 private:
     std::vector<bool> encounterSlots;

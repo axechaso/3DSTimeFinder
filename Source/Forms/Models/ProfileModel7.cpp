@@ -27,7 +27,7 @@ ProfileModel7::ProfileModel7(QObject *parent) : TableModel<Profile7>(parent)
 int ProfileModel7::columnCount(const QModelIndex &parent) const
 {
     (void)parent;
-    return 7;
+    return header.size();
 }
 
 QVariant ProfileModel7::data(const QModelIndex &index, int role) const
@@ -42,14 +42,18 @@ QVariant ProfileModel7::data(const QModelIndex &index, int role) const
         case 1:
             return QString::fromStdString(profile.getVersionString());
         case 2:
-            return profile.getTID();
+            return profile.usesTSVTRV() ? QVariant() : QVariant(profile.getTID());
         case 3:
-            return profile.getSID();
+            return profile.usesTSVTRV() ? QVariant() : QVariant(profile.getSID());
         case 4:
-            return profile.getShinyCharm() ? "Yes" : "No";
+            return profile.getTSV();
         case 5:
-            return QString::number(profile.getTick(), 16);
+            return QString::number(profile.getTRV(), 16).toUpper();
         case 6:
+            return profile.getShinyCharm() ? "Yes" : "No";
+        case 7:
+            return QString::number(profile.getTick(), 16);
+        case 8:
             return profile.getOffset();
         }
     }

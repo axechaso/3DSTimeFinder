@@ -40,8 +40,7 @@ ProfileEditor6::ProfileEditor6(const Profile6 &profile, QWidget *parent) : QDial
 
     ui->lineEditProfileName->setText(QString::fromStdString(profile.getName()));
     ui->comboBoxProfileVersion->setCurrentIndex(ui->comboBoxProfileVersion->findData(profile.getVersion()));
-    ui->textBoxProfileTID->setText(QString::number(profile.getTID()));
-    ui->textBoxProfileSID->setText(QString::number(profile.getSID()));
+    ui->trainerEditor->setProfile(profile);
     ui->textBoxProfileSaveVariable->setText(QString::number(profile.getSaveVariable(), 16));
     ui->textBoxProfileTimeVariable->setText(QString::number(profile.getTimeVariable(), 16));
     ui->checkBoxShinyCharm->setChecked(profile.getShinyCharm());
@@ -69,8 +68,6 @@ Profile6 ProfileEditor6::getOriginal()
 
 void ProfileEditor6::setupModels()
 {
-    ui->textBoxProfileTID->setValues(InputType::ID);
-    ui->textBoxProfileSID->setValues(InputType::ID);
     ui->textBoxProfileSaveVariable->setValues(InputType::Seed32Bit);
     ui->textBoxProfileTimeVariable->setValues(InputType::Seed32Bit);
 
@@ -99,9 +96,15 @@ void ProfileEditor6::accepted()
         return;
     }
 
+    if (!ui->trainerEditor->validate())
+    {
+        return;
+    }
+
     fresh = Profile6(input.toStdString(), ui->textBoxProfileSaveVariable->getUInt(), ui->textBoxProfileTimeVariable->getUInt(),
-                     ui->textBoxProfileTID->getUShort(), ui->textBoxProfileSID->getUShort(),
-                     static_cast<Game>(ui->comboBoxProfileVersion->currentData().toInt()), ui->checkBoxShinyCharm->isChecked());
+                     ui->trainerEditor->getTID(), ui->trainerEditor->getSID(),
+                     static_cast<Game>(ui->comboBoxProfileVersion->currentData().toInt()), ui->checkBoxShinyCharm->isChecked(),
+                     ui->trainerEditor->getTrainerXorOverride());
 
     done(QDialog::Accepted);
 }

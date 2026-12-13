@@ -23,8 +23,9 @@ Profile6::Profile6() : saveVariable(0), timeVariable(0)
 {
 }
 
-Profile6::Profile6(const std::string &name, u32 saveVariable, u32 timeVariable, u16 tid, u16 sid, Game version, bool shinyCharm) :
-    Profile(name, tid, sid, version, shinyCharm), saveVariable(saveVariable), timeVariable(timeVariable)
+Profile6::Profile6(const std::string &name, u32 saveVariable, u32 timeVariable, u16 tid, u16 sid, Game version, bool shinyCharm,
+                   std::optional<u16> trainerXorOverride) :
+    Profile(name, tid, sid, version, shinyCharm, trainerXorOverride), saveVariable(saveVariable), timeVariable(timeVariable)
 {
 }
 

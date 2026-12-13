@@ -18,49 +18,9 @@
  */
 
 #include "EventFilter.hpp"
-#include <Core/Parents/EventResult.hpp>
 
 EventFilter::EventFilter(const std::array<u8, 6> &minIV, const std::array<u8, 6> &maxIV, const std::vector<bool> &nature,
                          const std::vector<bool> &hiddenPower, u8 ability, u8 shiny, u8 gender) :
     ResultFilter(minIV, maxIV, nature, hiddenPower, ability, shiny, gender)
 {
-}
-
-bool EventFilter::compare(const EventResult &frame)
-{
-    if (shiny != 255 && !(shiny & frame.getShiny()))
-    {
-        return false;
-    }
-
-    if (ability != 255 && ability != frame.getAbility())
-    {
-        return false;
-    }
-
-    if (gender != 255 && gender != frame.getGender())
-    {
-        return false;
-    }
-
-    if (!nature[frame.getNature()])
-    {
-        return false;
-    }
-
-    if (!hiddenPower[frame.getHiddenPower()])
-    {
-        return false;
-    }
-
-    for (u8 i = 0; i < 6; i++)
-    {
-        u8 iv = frame.getIV(i);
-        if (iv < minIV[i] || iv > maxIV[i])
-        {
-            return false;
-        }
-    }
-
-    return true;
 }

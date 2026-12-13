@@ -33,7 +33,7 @@ public:
     QVariant headerData(int section, Qt::Orientation orientation, int role) const override;
 
 private:
-    QStringList header = { "Profile Name", "Version", "TID", "SID", "Shiny Charm", "Tick", "Offset" };
+    QStringList header = { "Profile Name", "Version", "TID", "SID", "TSV", "TRV", "Shiny Charm", "Tick", "Offset" };
 };
 
 #endif // PROFILEMODEL_HPP

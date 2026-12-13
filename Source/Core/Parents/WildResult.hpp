@@ -27,7 +27,7 @@ class WildResult : public Result
 public:
     WildResult() = default;
 
-    WildResult(u32 seed, u16 tid, u16 sid) : Result(seed, tid, sid)
+    WildResult(u32 seed, u16 trainerXor) : Result(seed, trainerXor)
     {
     }
 

@@ -23,6 +23,7 @@
 #include <Core/Parents/ProfileLoader.hpp>
 #include <Core/Parents/StationaryResult.hpp>
 #include <Core/Util/Utility.hpp>
+#include <Forms/Controls/ProfileTrainerEditor.hpp>
 #include <Forms/Controls/Controls.hpp>
 #include <Forms/Gen7/ProfileManager7.hpp>
 #include <Forms/Models/StationaryModel.hpp>
@@ -192,8 +193,7 @@ void Stationary7::profilesIndexChanged(int index)
         auto profile = profiles[index];
         ui->labelProfileOffsetValue->setText(QString::number(profile.getOffset()));
         ui->labelProfileTickValue->setText(QString::number(profile.getTick(), 16));
-        ui->labelProfileTIDValue->setText(QString::number(profile.getTID()));
-        ui->labelProfileSIDValue->setText(QString::number(profile.getSID()));
+        setProfileTrainerLabels(profile, ui->labelProfileTID, ui->labelProfileSID, ui->labelProfileTIDValue, ui->labelProfileSIDValue);
         ui->labelProfileGameValue->setText(QString::fromStdString(profile.getVersionString()));
         ui->labelProfileShinyCharmValue->setText(profile.getShinyCharm() ? "Yes" : "No");
 

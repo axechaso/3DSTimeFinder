@@ -26,7 +26,8 @@ class Profile6 : public Profile
 {
 public:
     Profile6();
-    Profile6(const std::string &name, u32 saveVariable, u32 timeVariable, u16 tid, u16 sid, Game version, bool shinyCharm);
+    Profile6(const std::string &name, u32 saveVariable, u32 timeVariable, u16 tid, u16 sid, Game version, bool shinyCharm,
+             std::optional<u16> trainerXorOverride = std::nullopt);
     u32 getSaveVariable() const;
     u32 getTimeVariable() const;
     bool operator==(const Profile6 &other) const;

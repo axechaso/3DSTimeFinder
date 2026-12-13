@@ -6,13 +6,13 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>350</width>
+    <width>400</width>
     <height>160</height>
    </rect>
   </property>
   <property name="minimumSize">
    <size>
-    <width>350</width>
+    <width>400</width>
     <height>160</height>
    </size>
   </property>
@@ -29,16 +29,6 @@
    </item>
    <item row="0" column="1">
     <widget class="QLineEdit" name="lineEditProfileName"/>
-   </item>
-   <item row="0" column="2">
-    <widget class="QLabel" name="labelProfileTID">
-     <property name="text">
-      <string>TID</string>
-     </property>
-    </widget>
-   </item>
-   <item row="0" column="3">
-    <widget class="TextBox" name="textBoxProfileTID"/>
    </item>
    <item row="1" column="0">
     <widget class="QLabel" name="labelProfileVersion">
@@ -71,16 +61,6 @@
      </item>
     </widget>
    </item>
-   <item row="1" column="2">
-    <widget class="QLabel" name="labelProfileSID">
-     <property name="text">
-      <string>SID</string>
-     </property>
-    </widget>
-   </item>
-   <item row="1" column="3">
-    <widget class="TextBox" name="textBoxProfileSID"/>
-   </item>
    <item row="2" column="0">
     <widget class="QLabel" name="labelProfileSaveVariable">
      <property name="text">
@@ -91,7 +71,7 @@
    <item row="2" column="1">
     <widget class="TextBox" name="textBoxProfileSaveVariable"/>
    </item>
-   <item row="2" column="2" colspan="2">
+   <item row="4" column="0" colspan="2">
     <widget class="QCheckBox" name="checkBoxShinyCharm">
      <property name="text">
       <string>Shiny Charm</string>
@@ -108,16 +88,24 @@
    <item row="3" column="1">
     <widget class="TextBox" name="textBoxProfileTimeVariable"/>
    </item>
-   <item row="3" column="2" colspan="2">
+   <item row="4" column="2" colspan="2">
     <widget class="QDialogButtonBox" name="buttonBox">
      <property name="standardButtons">
       <set>QDialogButtonBox::Cancel|QDialogButtonBox::Ok</set>
      </property>
     </widget>
    </item>
+   <item row="0" column="2" rowspan="4" colspan="2" alignment="Qt::AlignTop">
+    <widget class="ProfileTrainerEditor" name="trainerEditor"/>
+   </item>
   </layout>
  </widget>
  <customwidgets>
+  <customwidget>
+   <class>ProfileTrainerEditor</class>
+   <extends>QWidget</extends>
+   <header>Forms/Controls/ProfileTrainerEditor.hpp</header>
+  </customwidget>
   <customwidget>
    <class>TextBox</class>
    <extends>QLineEdit</extends>
@@ -129,8 +117,7 @@
   <tabstop>comboBoxProfileVersion</tabstop>
   <tabstop>textBoxProfileSaveVariable</tabstop>
   <tabstop>textBoxProfileTimeVariable</tabstop>
-  <tabstop>textBoxProfileTID</tabstop>
-  <tabstop>textBoxProfileSID</tabstop>
+  <tabstop>trainerEditor</tabstop>
   <tabstop>checkBoxShinyCharm</tabstop>
  </tabstops>
  <resources/>

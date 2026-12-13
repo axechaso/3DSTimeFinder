@@ -21,6 +21,7 @@
 #define PROFILE_HPP
 
 #include <Core/Util/Global.hpp>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -30,10 +31,15 @@ class Profile
 {
 public:
     Profile();
-    Profile(const std::string &name, u16 tid, u16 sid, Game version, bool shinyCharm);
+    Profile(const std::string &name, u16 tid, u16 sid, Game version, bool shinyCharm,
+            std::optional<u16> trainerXorOverride = std::nullopt);
     std::string getName() const;
     u16 getTID() const;
     u16 getSID() const;
+    bool usesTSVTRV() const;
+    u16 getTSV() const;
+    u8 getTRV() const;
+    u16 getTrainerXor() const;
     Game getVersion() const;
     std::string getVersionString() const;
     bool getShinyCharm() const;
@@ -46,6 +52,9 @@ protected:
     u16 tid, sid;
     Game version;
     bool shinyCharm;
+
+private:
+    std::optional<u16> trainerXorOverride;
 };
 
 #endif // PROFILE_HPP

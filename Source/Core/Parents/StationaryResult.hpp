@@ -27,7 +27,7 @@ class StationaryResult : public Result
 public:
     StationaryResult() = default;
 
-    StationaryResult(u32 seed, u16 tid, u16 sid) : Result(seed, tid, sid)
+    StationaryResult(u32 seed, u16 trainerXor) : Result(seed, trainerXor)
     {
     }
 

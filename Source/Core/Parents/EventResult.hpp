@@ -27,7 +27,7 @@ class EventResult : public Result
 public:
     EventResult() = default;
 
-    EventResult(u32 seed, u16 tid, u16 sid) : Result(seed, tid, sid)
+    EventResult(u32 seed, u16 trainerXor) : Result(seed, trainerXor)
     {
     }
 };

@@ -17,54 +17,9 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  */
 #include "WildFilter.hpp"
-#include <Core/Parents/WildResult.hpp>
 
 WildFilter::WildFilter(const std::array<u8, 6> &minIV, const std::array<u8, 6> &maxIV, const std::vector<bool> &nature,
                        const std::vector<bool> &hiddenPower, const std::vector<bool> &encounterSlots, u8 ability, u8 shiny, u8 gender) :
     ResultFilter(minIV, maxIV, nature, hiddenPower, ability, shiny, gender), encounterSlots(encounterSlots)
 {
-}
-
-bool WildFilter::compare(const WildResult &frame)
-{
-    if (shiny != 255 && !(shiny & frame.getShiny()))
-    {
-        return false;
-    }
-
-    if (ability != 255 && ability != frame.getAbility())
-    {
-        return false;
-    }
-
-    if (gender != 255 && gender != frame.getGender())
-    {
-        return false;
-    }
-
-    if (!nature[frame.getNature()])
-    {
-        return false;
-    }
-
-    if (!hiddenPower[frame.getHiddenPower()])
-    {
-        return false;
-    }
-
-    if (!encounterSlots[frame.getEncounterSlot() - 1])
-    {
-        return false;
-    }
-
-    for (u8 i = 0; i < 6; i++)
-    {
-        u8 iv = frame.getIV(i);
-        if (iv < minIV[i] || iv > maxIV[i])
-        {
-            return false;
-        }
-    }
-
-    return true;
 }

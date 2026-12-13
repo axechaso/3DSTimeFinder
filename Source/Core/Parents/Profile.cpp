@@ -24,8 +24,9 @@ Profile::Profile() : name("None"), tid(12345), sid(54321), version(Game::UltraSu
 {
 }
 
-Profile::Profile(const std::string &name, u16 tid, u16 sid, Game version, bool shinyCharm) :
-    name(name), tid(tid), sid(sid), version(version), shinyCharm(shinyCharm)
+Profile::Profile(const std::string &name, u16 tid, u16 sid, Game version, bool shinyCharm,
+                 std::optional<u16> trainerXorOverride) :
+    name(name), tid(tid), sid(sid), version(version), shinyCharm(shinyCharm), trainerXorOverride(trainerXorOverride)
 {
 }
 
@@ -42,6 +43,26 @@ u16 Profile::getTID() const
 u16 Profile::getSID() const
 {
     return sid;
+}
+
+bool Profile::usesTSVTRV() const
+{
+    return trainerXorOverride.has_value();
+}
+
+u16 Profile::getTSV() const
+{
+    return getTrainerXor() >> 4;
+}
+
+u8 Profile::getTRV() const
+{
+    return getTrainerXor() & 0xF;
+}
+
+u16 Profile::getTrainerXor() const
+{
+    return trainerXorOverride.value_or(tid ^ sid);
 }
 
 Game Profile::getVersion() const
@@ -81,7 +102,8 @@ bool Profile::getShinyCharm() const
 
 bool Profile::operator==(const Profile &other) const
 {
-    return name == other.name && version == other.version && tid == other.tid && sid == other.sid && shinyCharm == other.shinyCharm;
+    return name == other.name && version == other.version && tid == other.tid && sid == other.sid && shinyCharm == other.shinyCharm
+        && trainerXorOverride == other.trainerXorOverride;
 }
 
 bool Profile::operator!=(const Profile &other) const

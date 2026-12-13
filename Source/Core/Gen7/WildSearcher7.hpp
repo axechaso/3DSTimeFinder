@@ -52,7 +52,7 @@ private:
     std::vector<WildResult> results;
     std::mutex mutex;
     std::atomic_int progress;
-    bool searching;
+    std::atomic_bool searching;
 
     void search(u64 epochStart, u64 epochEnd);
     u8 getSlot(u8 value);

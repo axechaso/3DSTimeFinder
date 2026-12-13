@@ -45,6 +45,34 @@ namespace
         return j.is_discarded() ? json() : j;
     }
 
+    std::optional<u16> getTrainerXorOverride(const json &j)
+    {
+        auto tsv = j.find("tsv");
+        auto trv = j.find("trv");
+        if (tsv == j.end() || trv == j.end() || !tsv->is_number_integer() || !trv->is_number_integer())
+        {
+            return std::nullopt;
+        }
+
+        u64 tsvValue = tsv->get<u64>();
+        u64 trvValue = trv->get<u64>();
+        if (tsvValue > 4095 || trvValue > 15)
+        {
+            return std::nullopt;
+        }
+
+        return static_cast<u16>((tsvValue << 4) | trvValue);
+    }
+
+    void writeTrainerValues(json &j, const Profile &profile)
+    {
+        if (profile.usesTSVTRV())
+        {
+            j["tsv"] = profile.getTSV();
+            j["trv"] = profile.getTRV();
+        }
+    }
+
     void writeJson(const json &j)
     {
         std::ofstream write(path);
@@ -84,7 +112,7 @@ namespace ProfileLoader6
             u16 tid = j["tid"].get<u16>();
             u16 sid = j["sid"].get<u16>();
             bool shinyCharm = j["charm"].get<bool>();
-            return Profile6(name, saveVariable, timeVariable, tid, sid, version, shinyCharm);
+            return Profile6(name, saveVariable, timeVariable, tid, sid, version, shinyCharm, getTrainerXorOverride(j));
         }
 
         json getJson(const Profile6 &profile)
@@ -101,6 +129,7 @@ namespace ProfileLoader6
             j["tid"] = profile.getTID();
             j["sid"] = profile.getSID();
             j["charm"] = profile.getShinyCharm();
+            writeTrainerValues(j, profile);
             return j;
         }
     }
@@ -178,7 +207,7 @@ namespace ProfileLoader7
             u16 sid = j["sid"].get<u16>();
             Game version = j["version"].get<Game>();
             bool shinyCharm = j["charm"].get<bool>();
-            return Profile7(name, offset, tick, tid, sid, version, shinyCharm);
+            return Profile7(name, offset, tick, tid, sid, version, shinyCharm, getTrainerXorOverride(j));
         }
 
         json getJson(const Profile7 &profile)
@@ -193,6 +222,7 @@ namespace ProfileLoader7
             j["tid"] = profile.getTID();
             j["sid"] = profile.getSID();
             j["charm"] = profile.getShinyCharm();
+            writeTrainerValues(j, profile);
             return j;
         }
     }

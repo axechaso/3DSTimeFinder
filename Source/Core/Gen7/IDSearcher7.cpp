@@ -21,7 +21,8 @@
 #include <Core/RNG/SFMT.hpp>
 #include <Core/Util/Utility.hpp>
 #include <Core/Parents/IDResult.hpp>
-#include <future>
+#include <Core/Util/SearchRange.hpp>
+#include <Core/Util/SearchResults.hpp>
 
 IDSearcher7::IDSearcher7(const DateTime &startTime, const DateTime &endTime, u32 startFrame, u32 endFrame, const Profile7 &profile,
                          const IDFilter &filter) :
@@ -43,32 +44,7 @@ void IDSearcher7::startSearch(int threads)
     u64 epochStart = Utility::getCitraTime(startTime, profile.getOffset());
     u64 epochEnd = Utility::getCitraTime(endTime, profile.getOffset());
 
-    u64 epochSplit = (epochEnd - epochStart) / threads;
-    epochSplit -= (epochSplit % 1000); // Floor to nearest thousand
-
-    if (epochSplit < 1000)
-    {
-        threads = 1;
-    }
-
-    std::vector<std::future<void>> threadContainer;
-    for (int i = 0; i < threads; i++)
-    {
-        if (i == threads - 1)
-        {
-            threadContainer.emplace_back(std::async(std::launch::async, [=] { search(epochStart, epochEnd); }));
-        }
-        else
-        {
-            threadContainer.emplace_back(std::async(std::launch::async, [=] { search(epochStart, epochStart + epochSplit); }));
-        }
-        epochStart += epochSplit;
-    }
-
-    for (int i = 0; i < threads; i++)
-    {
-        threadContainer[i].wait();
-    }
+    SearchRange::run(epochStart, epochEnd, threads, [this](u64 first, u64 last) { search(first, last); });
 }
 
 void IDSearcher7::cancelSearch()
@@ -97,6 +73,7 @@ std::vector<IDResult> IDSearcher7::getResults()
 
 void IDSearcher7::search(u64 epochStart, u64 epochEnd)
 {
+    SearchResults<IDResult> pending(results, mutex);
     u32 tick = profile.getTick();
     u32 offset = profile.getOffset();
 
@@ -114,10 +91,10 @@ void IDSearcher7::search(u64 epochStart, u64 epochEnd)
             {
                 id.setTarget(target);
 
-                std::lock_guard<std::mutex> lock(mutex);
-                results.emplace_back(id);
+                pending.add(id);
             }
         }
+        pending.flush();
         progress++;
     }
 }

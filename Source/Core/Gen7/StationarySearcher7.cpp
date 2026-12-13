@@ -22,7 +22,8 @@
 #include <Core/RNG/RNGList.hpp>
 #include <Core/RNG/SFMT.hpp>
 #include <Core/Util/Utility.hpp>
-#include <future>
+#include <Core/Util/SearchRange.hpp>
+#include <Core/Util/SearchResults.hpp>
 
 StationarySearcher7::StationarySearcher7(const DateTime &startTime, const DateTime &endTime, u32 startFrame, u32 endFrame, bool ivCount,
                                          u8 ability, u8 synchNature, u8 gender, bool alwaysSynch, bool shinyLocked, const Profile7 &profile,
@@ -52,32 +53,7 @@ void StationarySearcher7::startSearch(int threads)
     u64 epochStart = Utility::getCitraTime(startTime, profile.getOffset());
     u64 epochEnd = Utility::getCitraTime(endTime, profile.getOffset());
 
-    u64 epochSplit = (epochEnd - epochStart) / threads;
-    epochSplit -= (epochSplit % 1000); // Floor to nearest thousand
-
-    if (epochSplit < 1000)
-    {
-        threads = 1;
-    }
-
-    std::vector<std::future<void>> threadContainer;
-    for (int i = 0; i < threads; i++)
-    {
-        if (i == threads - 1)
-        {
-            threadContainer.emplace_back(std::async(std::launch::async, [=] { search(epochStart, epochEnd); }));
-        }
-        else
-        {
-            threadContainer.emplace_back(std::async(std::launch::async, [=] { search(epochStart, epochStart + epochSplit); }));
-        }
-        epochStart += epochSplit;
-    }
-
-    for (int i = 0; i < threads; i++)
-    {
-        threadContainer[i].wait();
-    }
+    SearchRange::run(epochStart, epochEnd, threads, [this](u64 first, u64 last) { search(first, last); });
 }
 
 void StationarySearcher7::cancelSearch()
@@ -106,10 +82,10 @@ std::vector<StationaryResult> StationarySearcher7::getResults()
 
 void StationarySearcher7::search(u64 epochStart, u64 epochEnd)
 {
+    SearchResults<StationaryResult> pending(results, mutex);
     u32 tick = profile.getTick();
     u32 offset = profile.getOffset();
-    u16 tid = profile.getTID();
-    u16 sid = profile.getSID();
+    u16 trainerXor = profile.getTrainerXor();
 
     DateTime target(Utility::getNormalTime(epochStart, offset));
     for (u64 epoch = epochStart; epoch <= epochEnd && searching; epoch += 1000, target.addSeconds(1))
@@ -121,7 +97,7 @@ void StationarySearcher7::search(u64 epochStart, u64 epochEnd)
 
         for (u32 frame = startFrame; frame <= endFrame; frame++, rngList.advanceState())
         {
-            StationaryResult result(initialSeed, tid, sid);
+            StationaryResult result(initialSeed, trainerXor);
 
             // TODO
             /*
@@ -155,23 +131,34 @@ void StationarySearcher7::search(u64 epochStart, u64 epochEnd)
                 }*/
             }
 
+            if (!filter.compareShiny(result))
+            {
+                continue;
+            }
+
+            std::array<u8, 6> ivs { 255, 255, 255, 255, 255, 255 };
             for (u8 i = 0; i < ivCount;)
             {
                 u8 tmp = rngList.getValue() % 6;
-                if (result.getIV(tmp) == 255)
+                if (ivs[tmp] == 255)
                 {
-                    result.setIV(tmp, 31);
+                    ivs[tmp] = 31;
                     i++;
                 }
             }
 
-            for (u8 i = 0; i < 6; i++)
+            for (auto &iv : ivs)
             {
-                if (result.getIV(i) == 255)
+                if (iv == 255)
                 {
-                    result.setIV(i, rngList.getValue() & 0x1f);
+                    iv = rngList.getValue() & 0x1f;
                 }
             }
+            if (!filter.compareIVs(ivs))
+            {
+                continue;
+            }
+            result.setIVs(ivs);
             result.calcHiddenPower();
 
             result.setAbility(ability != 255 ? ability : rngList.getValue() & 1);
@@ -180,15 +167,15 @@ void StationarySearcher7::search(u64 epochStart, u64 epochEnd)
 
             result.setGender((gender > 0 && gender < 254) ? (rngList.getValue() % 252 < (gender - 1)) : gender);
 
-            if (filter.compare(result))
+            if (filter.compareTraits(result))
             {
                 result.setTarget(target);
                 result.setFrame(frame);
 
-                std::lock_guard<std::mutex> lock(mutex);
-                results.emplace_back(result);
+                pending.add(result);
             }
         }
+        pending.flush();
         progress++;
     }
 }

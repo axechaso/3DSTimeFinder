@@ -29,14 +29,24 @@ class Result
 {
 public:
     Result() = default;
-    Result(u32 seed, u16 tid, u16 sid);
+    Result(u32 seed, u16 trainerXor) : seed(seed), trainerXor(trainerXor), ivs { 255, 255, 255, 255, 255, 255 }
+    {
+    }
     std::string getDateTime() const;
     void setTarget(const DateTime &target);
     u32 getSeed() const;
     u32 getPID() const;
-    void setPID(const u32 pid);
+    void setPID(u32 pid)
+    {
+        this->pid = pid;
+        const u16 shinyXor = trainerXor ^ (pid >> 16) ^ (pid & 0xffff);
+        shiny = shinyXor == 0 ? 2 : shinyXor < 16 ? 1 : 0;
+    }
     u32 getEC() const;
-    void setEC(const u32 ec);
+    void setEC(u32 ec)
+    {
+        this->ec = ec;
+    }
     u32 getFrame() const;
     void setFrame(const u32 frame);
     u8 getHiddenPower() const;
@@ -52,12 +62,15 @@ public:
     u8 getIV(u8 index) const;
     void setIV(const u8 index, const u8 iv);
     void setIVs(const std::array<u8, 6> &ivs);
-    u8 getShiny() const;
+    u8 getShiny() const
+    {
+        return shiny;
+    }
 
 protected:
     DateTime target;
     u32 seed, pid, ec, frame;
-    u16 tsv;
+    u16 trainerXor;
     u8 hiddenPower, ability, nature, gender, shiny;
     std::array<u8, 6> ivs;
 };

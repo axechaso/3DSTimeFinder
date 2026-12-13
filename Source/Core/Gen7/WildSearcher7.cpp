@@ -23,7 +23,8 @@
 #include <Core/RNG/SFMT.hpp>
 #include <Core/Util/Utility.hpp>
 #include <Core/Util/WildType.hpp>
-#include <future>
+#include <Core/Util/SearchRange.hpp>
+#include <Core/Util/SearchResults.hpp>
 
 constexpr u8 grassSlots[10] = { 19, 39, 49, 59, 69, 79, 89, 94, 98, 99 };
 constexpr u8 waterSlots[3] = { 78, 98, 99 };
@@ -53,32 +54,7 @@ void WildSearcher7::startSearch(int threads)
     u64 epochStart = Utility::getCitraTime(startTime, profile.getOffset());
     u64 epochEnd = Utility::getCitraTime(endTime, profile.getOffset());
 
-    u64 epochSplit = (epochEnd - epochStart) / threads;
-    epochSplit -= (epochSplit % 1000); // Floor to nearest thousand
-
-    if (epochSplit < 1000)
-    {
-        threads = 1;
-    }
-
-    std::vector<std::future<void>> threadContainer;
-    for (int i = 0; i < threads; i++)
-    {
-        if (i == threads - 1)
-        {
-            threadContainer.emplace_back(std::async(std::launch::async, [=] { search(epochStart, epochEnd); }));
-        }
-        else
-        {
-            threadContainer.emplace_back(std::async(std::launch::async, [=] { search(epochStart, epochStart + epochSplit); }));
-        }
-        epochStart += epochSplit;
-    }
-
-    for (int i = 0; i < threads; i++)
-    {
-        threadContainer[i].wait();
-    }
+    SearchRange::run(epochStart, epochEnd, threads, [this](u64 first, u64 last) { search(first, last); });
 }
 
 void WildSearcher7::cancelSearch()
@@ -107,10 +83,10 @@ std::vector<WildResult> WildSearcher7::getResults()
 
 void WildSearcher7::search(u64 epochStart, u64 epochEnd)
 {
+    SearchResults<WildResult> pending(results, mutex);
     u32 tick = profile.getTick();
     u32 offset = profile.getOffset();
-    u16 tid = profile.getTID();
-    u16 sid = profile.getSID();
+    u16 trainerXor = profile.getTrainerXor();
 
     DateTime target = DateTime(Utility::getNormalTime(epochStart, offset));
     for (u64 epoch = epochStart; epoch <= epochEnd && searching; epoch += 1000, target.addSeconds(1))
@@ -122,12 +98,17 @@ void WildSearcher7::search(u64 epochStart, u64 epochEnd)
 
         for (u32 frame = startFrame; frame <= endFrame; frame++, rngList.advanceState())
         {
-            WildResult result(initialSeed, tid, sid);
+            WildResult result(initialSeed, trainerXor);
 
             // Lead eats a call
             bool synch = (rngList.getValue() % 100 >= 50) && useSynch;
 
-            result.setEncounterSlot(getSlot(rngList.getValue() % 100));
+            const u8 slot = getSlot(rngList.getValue() % 100);
+            if (!filter.compareEncounterSlot(slot))
+            {
+                continue;
+            }
+            result.setEncounterSlot(slot);
 
             // Level eats a call
             rngList.advanceFrames(1);
@@ -151,10 +132,21 @@ void WildSearcher7::search(u64 epochStart, u64 epochEnd)
                 }
             }
 
-            for (u8 i = 0; i < 6; i++)
+            if (!filter.compareShiny(result))
             {
-                result.setIV(i, rngList.getValue() & 0x1f);
+                continue;
             }
+
+            std::array<u8, 6> ivs;
+            for (auto &iv : ivs)
+            {
+                iv = rngList.getValue() & 0x1f;
+            }
+            if (!filter.compareIVs(ivs))
+            {
+                continue;
+            }
+            result.setIVs(ivs);
             result.calcHiddenPower();
 
             result.setAbility(rngList.getValue() & 1);
@@ -164,15 +156,15 @@ void WildSearcher7::search(u64 epochStart, u64 epochEnd)
             // This might be wrong, it's probably fine though
             result.setGender((gender > 0 && gender < 254) ? (rngList.getValue() % 252 < (gender - 1)) : gender);
 
-            if (filter.compare(result))
+            if (filter.compareTraits(result))
             {
                 result.setTarget(target);
                 result.setFrame(frame);
 
-                std::lock_guard<std::mutex> lock(mutex);
-                results.emplace_back(result);
+                pending.add(result);
             }
         }
+        pending.flush();
         progress++;
     }
 }

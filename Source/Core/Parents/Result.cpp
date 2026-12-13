@@ -19,10 +19,6 @@
 
 #include "Result.hpp"
 
-Result::Result(u32 seed, u16 tid, u16 sid) : seed(seed), tsv(tid ^ sid), ivs { 255, 255, 255, 255, 255, 255 }
-{
-}
-
 std::string Result::getDateTime() const
 {
     return target.toString();
@@ -43,33 +39,9 @@ u32 Result::getPID() const
     return pid;
 }
 
-void Result::setPID(const u32 pid)
-{
-    this->pid = pid;
-    u16 psv = (pid >> 16) ^ (pid & 0xffff);
-
-    if (tsv == psv)
-    {
-        shiny = 2; // Square
-    }
-    else if ((tsv ^ psv) < 16)
-    {
-        shiny = 1; // Star
-    }
-    else
-    {
-        shiny = 0;
-    }
-}
-
 u32 Result::getEC() const
 {
     return ec;
-}
-
-void Result::setEC(const u32 ec)
-{
-    this->ec = ec;
 }
 
 u32 Result::getFrame() const
@@ -156,9 +128,4 @@ void Result::setIV(const u8 index, const u8 iv)
 void Result::setIVs(const std::array<u8, 6> &ivs)
 {
     this->ivs = ivs;
-}
-
-u8 Result::getShiny() const
-{
-    return shiny;
 }

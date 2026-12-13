@@ -53,6 +53,7 @@ public:
         head &= size - 1;
         list[head++] = rng.next();
 
+        // Each candidate starts at the new head, even after an early filter rejection.
         pointer = head;
     }
 

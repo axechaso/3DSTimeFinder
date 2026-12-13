@@ -25,8 +25,9 @@ Profile7::Profile7() : offset(55), tick(0x41D9CB9)
     version = Game::UltraSun;
 }
 
-Profile7::Profile7(const std::string &name, u32 offset, u32 tick, u16 tid, u16 sid, Game version, bool shinyCharm) :
-    Profile(name, tid, sid, version, shinyCharm)
+Profile7::Profile7(const std::string &name, u32 offset, u32 tick, u16 tid, u16 sid, Game version, bool shinyCharm,
+                   std::optional<u16> trainerXorOverride) :
+    Profile(name, tid, sid, version, shinyCharm, trainerXorOverride)
 {
     this->offset = offset;
     this->tick = tick;

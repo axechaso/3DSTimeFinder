@@ -20,6 +20,7 @@
 #ifndef RESULTFILTER_HPP
 #define RESULTFILTER_HPP
 
+#include <Core/Parents/Result.hpp>
 #include <Core/Util/Global.hpp>
 #include <array>
 #include <vector>
@@ -31,6 +32,29 @@ public:
            const std::vector<bool> &hiddenPower, u8 ability, u8 shiny, u8 gender) :
         minIV(minIV), maxIV(maxIV), nature(nature), hiddenPower(hiddenPower), ability(ability), gender(gender), shiny(shiny)
     {
+    }
+
+    bool compareShiny(const Result &result) const
+    {
+        return shiny == 255 || (shiny & result.getShiny());
+    }
+
+    bool compareIVs(const std::array<u8, 6> &ivs) const
+    {
+        for (u8 i = 0; i < 6; i++)
+        {
+            if (ivs[i] < minIV[i] || ivs[i] > maxIV[i])
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    bool compareTraits(const Result &result) const
+    {
+        return (ability == 255 || ability == result.getAbility()) && (gender == 255 || gender == result.getGender())
+            && nature[result.getNature()] && hiddenPower[result.getHiddenPower()];
     }
 
 protected:

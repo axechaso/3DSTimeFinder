@@ -62,6 +62,7 @@ set(PROJECT_SOURCES
     Controls/Filter.cpp
     Controls/IVFilter.cpp
     Controls/Label.cpp
+    Controls/ProfileTrainerEditor.cpp
     Controls/TableView.cpp
     Controls/TextBox.cpp
     Gen6/Event6.cpp

@@ -24,7 +24,8 @@
 #include <Core/Util/Game.hpp>
 #include <Core/Util/PIDType.hpp>
 #include <Core/Util/Utility.hpp>
-#include <future>
+#include <Core/Util/SearchRange.hpp>
+#include <Core/Util/SearchResults.hpp>
 
 EventSearcher6::EventSearcher6(const DateTime &startTime, const DateTime &endTime, u32 startFrame, u32 endFrame, u8 ivCount,
                                PIDType pidType, const Profile6 &profile, const EventFilter &filter) :
@@ -77,32 +78,7 @@ void EventSearcher6::startSearch(int threads)
     u64 epochStart = Utility::getCitraTime(startTime);
     u64 epochEnd = Utility::getCitraTime(endTime);
 
-    u64 epochSplit = (epochEnd - epochStart) / threads;
-    epochSplit -= (epochSplit % 1000); // Floor to nearest thousand
-
-    if (epochSplit < 1000)
-    {
-        threads = 1;
-    }
-
-    std::vector<std::future<void>> threadContainer;
-    for (int i = 0; i < threads; i++)
-    {
-        if (i == threads - 1)
-        {
-            threadContainer.emplace_back(std::async(std::launch::async, [=] { search(epochStart, epochEnd); }));
-        }
-        else
-        {
-            threadContainer.emplace_back(std::async(std::launch::async, [=] { search(epochStart, epochStart + epochSplit); }));
-        }
-        epochStart += epochSplit;
-    }
-
-    for (int i = 0; i < threads; i++)
-    {
-        threadContainer[i].wait();
-    }
+    SearchRange::run(epochStart, epochEnd, threads, [this](u64 first, u64 last) { search(first, last); });
 }
 
 void EventSearcher6::cancelSearch()
@@ -130,10 +106,10 @@ std::vector<EventResult> EventSearcher6::getResults()
 
 void EventSearcher6::search(u64 epochStart, u64 epochEnd)
 {
+    SearchResults<EventResult> pending(results, mutex);
     u32 save = profile.getSaveVariable();
     u32 time = profile.getTimeVariable();
-    u16 eventTID = ownID ? profile.getTID() : tid;
-    u16 eventSID = ownID ? profile.getSID() : sid;
+    u16 trainerXor = ownID ? profile.getTrainerXor() : (tid ^ sid);
     u8 counter = (profile.getVersion() & Game::ORAS) ? 2 : 1;
 
     DateTime target = DateTime(Utility::getNormalTime(epochStart));
@@ -146,10 +122,12 @@ void EventSearcher6::search(u64 epochStart, u64 epochEnd)
 
         for (u32 frame = startFrame; frame <= endFrame; frame++, rngList.advanceState())
         {
-            EventResult result(initialSeed, eventTID, eventSID);
+            EventResult result(initialSeed, trainerXor);
 
+            bool matches = true;
             for (u8 j = 0; j < counter; j++)
             {
+                const bool finalGift = j + 1 == counter;
                 result.setEC(ec > 0 ? ec : rngList.getValue());
 
                 switch (pidType)
@@ -176,25 +154,40 @@ void EventSearcher6::search(u64 epochStart, u64 epochEnd)
                     break;
                 }
 
-                result.setIVs(ivTemplate);
+                // ORAS generates a discarded gift first. Its RNG calls still position the final gift.
+                if (finalGift && !filter.compareShiny(result))
+                {
+                    matches = false;
+                    break;
+                }
+
+                auto ivs = ivTemplate;
                 for (u8 i = 0; i < ivCount;)
                 {
                     u8 tmp = static_cast<u64>(rngList.getValue()) * 6 >> 32;
-                    if (result.getIV(tmp) == 255)
+                    if (ivs[tmp] == 255)
                     {
-                        result.setIV(tmp, 31);
+                        ivs[tmp] = 31;
                         i++;
                     }
                 }
 
-                for (u8 i = 0; i < 6; i++)
+                for (auto &iv : ivs)
                 {
-                    if (result.getIV(i) == 255)
+                    if (iv == 255)
                     {
-                        result.setIV(i, rngList.getValue() >> 27);
+                        iv = rngList.getValue() >> 27;
                     }
                 }
-                result.calcHiddenPower();
+                if (finalGift)
+                {
+                    if (!filter.compareIVs(ivs))
+                    {
+                        matches = false;
+                        break;
+                    }
+                    result.setIVs(ivs);
+                }
 
                 result.setAbility(abilityLocked ? ability : (static_cast<u64>(rngList.getValue()) * (ability + 2) >> 32));
 
@@ -203,15 +196,20 @@ void EventSearcher6::search(u64 epochStart, u64 epochEnd)
                 result.setGender(genderLocked ? gender : (static_cast<u64>(rngList.getValue()) * 252 >> 32) < gender);
             }
 
-            if (filter.compare(result))
+            if (!matches)
+            {
+                continue;
+            }
+            result.calcHiddenPower();
+            if (filter.compareTraits(result))
             {
                 result.setTarget(target);
                 result.setFrame(frame);
 
-                std::lock_guard<std::mutex> lock(mutex);
-                results.emplace_back(result);
+                pending.add(result);
             }
         }
+        pending.flush();
         progress++;
     }
 }

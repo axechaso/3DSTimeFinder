@@ -24,6 +24,7 @@
 #include <Core/Parents/WildResult.hpp>
 #include <Core/Util/Utility.hpp>
 #include <Core/Util/WildType.hpp>
+#include <Forms/Controls/ProfileTrainerEditor.hpp>
 #include <Forms/Gen7/ProfileManager7.hpp>
 #include <Forms/Models/WildModel.hpp>
 #include <QMessageBox>
@@ -193,8 +194,7 @@ void Wild7::profilesIndexChanged(int index)
         auto profile = profiles[index];
         ui->labelProfileOffsetValue->setText(QString::number(profile.getOffset()));
         ui->labelProfileTickValue->setText(QString::number(profile.getTick(), 16));
-        ui->labelProfileTIDValue->setText(QString::number(profile.getTID()));
-        ui->labelProfileSIDValue->setText(QString::number(profile.getSID()));
+        setProfileTrainerLabels(profile, ui->labelProfileTID, ui->labelProfileSID, ui->labelProfileTIDValue, ui->labelProfileSIDValue);
         ui->labelProfileGameValue->setText(QString::fromStdString(profile.getVersionString()));
         ui->labelProfileShinyCharmValue->setText(profile.getShinyCharm() ? "Yes" : "No");
 
