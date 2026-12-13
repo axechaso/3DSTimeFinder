@@ -21,14 +21,19 @@
 #include <Core/Parents/EventResult.hpp>
 #include <Core/Util/Utility.hpp>
 
-EventModel::EventModel(QObject *parent) : TableModel<EventResult>(parent)
+EventModel::EventModel(QObject *parent, bool showDateTime) : TableModel<EventResult>(parent), showDateTime(showDateTime)
 {
+    if (!showDateTime)
+    {
+        header.removeFirst();
+        header[0] = "Seed";
+    }
 }
 
 int EventModel::columnCount(const QModelIndex &parent) const
 {
     (void)parent;
-    return 16;
+    return header.size();
 }
 
 QVariant EventModel::data(const QModelIndex &index, int role) const
@@ -36,13 +41,16 @@ QVariant EventModel::data(const QModelIndex &index, int role) const
     if (role == Qt::DisplayRole)
     {
         const auto &frame = model[index.row()];
-        int column = index.column();
+        int column = index.column() + (showDateTime ? 0 : 1);
         switch (column)
         {
         case 0:
             return QString::fromStdString(frame.getDateTime());
         case 1:
-            return QString::number(frame.getSeed(), 16).toUpper();
+        {
+            QString seed = QString::number(frame.getSeed(), 16).toUpper();
+            return showDateTime ? seed : seed.rightJustified(8, '0');
+        }
         case 2:
             return frame.getFrame();
         case 3:

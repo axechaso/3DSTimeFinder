@@ -67,7 +67,8 @@ void ProfileManager6::create()
     {
         Profile6 profile = dialog->getNewProfile();
         ProfileLoader6::addProfile(profile);
-        model->addItem(profile);
+        model->clearModel();
+        model->addItems(ProfileLoader6::getProfiles());
         emit updateProfiles();
     }
 }
@@ -88,9 +89,15 @@ void ProfileManager6::edit()
     if (dialog->exec() == QDialog::Accepted)
     {
         Profile6 profile = dialog->getNewProfile();
-        ProfileLoader6::updateProfile(profile, dialog->getOriginal());
-        model->updateItem(profile, r);
-        emit updateProfiles();
+        if (ProfileLoader6::updateProfile(profile, dialog->getOriginal(), r))
+        {
+            model->updateItem(profile, r);
+            emit updateProfiles();
+        }
+        else
+        {
+            reloadProfiles();
+        }
     }
 }
 
@@ -106,12 +113,26 @@ void ProfileManager6::remove()
         return;
     }
 
+    const auto profile = model->getItem(r);
     QMessageBox message(QMessageBox::Question, "Delete profile", "Are you sure you wish to delete this profile?",
                         QMessageBox::Yes | QMessageBox::No);
     if (message.exec() == QMessageBox::Yes)
     {
-        ProfileLoader6::removeProfile(model->getItem(r));
-        model->removeItem(r);
-        emit updateProfiles();
+        if (ProfileLoader6::removeProfile(profile, r))
+        {
+            model->removeItem(r);
+            emit updateProfiles();
+        }
+        else
+        {
+            reloadProfiles();
+        }
     }
+}
+
+void ProfileManager6::reloadProfiles()
+{
+    model->clearModel();
+    model->addItems(ProfileLoader6::getProfiles());
+    QMessageBox::warning(this, "Profiles changed", "The profile list changed. Select the profile again.");
 }

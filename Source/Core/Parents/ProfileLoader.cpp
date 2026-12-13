@@ -21,6 +21,7 @@
 #include <Core/Gen6/Profile6.hpp>
 #include <Core/Gen7/Profile7.hpp>
 #include <Core/Util/Game.hpp>
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <nlohmann/json.hpp>
@@ -106,31 +107,37 @@ namespace ProfileLoader6
         Profile6 getProfile(const json &j)
         {
             std::string name = j["name"].get<std::string>();
-            u32 saveVariable = std::stoul(j["save"].get<std::string>(), nullptr, 16);
-            u32 timeVariable = std::stoul(j["time"].get<std::string>(), nullptr, 16);
             Game version = j["version"].get<Game>();
             u16 tid = j["tid"].get<u16>();
             u16 sid = j["sid"].get<u16>();
             bool shinyCharm = j["charm"].get<bool>();
-            return Profile6(name, saveVariable, timeVariable, tid, sid, version, shinyCharm, getTrainerXorOverride(j));
+            return Profile6(name, tid, sid, version, shinyCharm, getTrainerXorOverride(j));
         }
 
         json getJson(const Profile6 &profile)
         {
             json j;
             j["name"] = profile.getName();
-            std::stringstream stream1;
-            stream1 << std::hex << profile.getSaveVariable();
-            j["save"] = stream1.str();
-            std::stringstream stream2;
-            stream2 << std::hex << profile.getTimeVariable();
-            j["time"] = stream2.str();
             j["version"] = profile.getVersion();
             j["tid"] = profile.getTID();
             j["sid"] = profile.getSID();
             j["charm"] = profile.getShinyCharm();
             writeTrainerValues(j, profile);
             return j;
+        }
+
+        json::iterator findProfile(json &profiles, const Profile6 &profile, std::optional<std::size_t> row)
+        {
+            if (row)
+            {
+                if (*row < profiles.size() && getProfile(profiles[*row]) == profile)
+                {
+                    return profiles.begin() + *row;
+                }
+                return profiles.end();
+            }
+
+            return std::find_if(profiles.begin(), profiles.end(), [&](const json &j) { return getProfile(j) == profile; });
         }
     }
 
@@ -150,47 +157,51 @@ namespace ProfileLoader6
         json j = readJson();
 
         auto &gen6 = j["gen6"];
-        gen6.emplace_back(getJson(profile));
+        json entry = getJson(profile);
+        // Older versions require these fields even though seed searches do not use them.
+        entry["save"] = "0";
+        entry["time"] = "0";
+        gen6.emplace_back(std::move(entry));
 
         writeJson(j);
     }
 
-    void removeProfile(const Profile6 &remove)
+    bool removeProfile(const Profile6 &remove, std::optional<std::size_t> row)
     {
         json j = readJson();
 
         auto &gen6 = j["gen6"];
-        for (size_t i = 0; i < gen6.size(); i++)
+        auto entry = findProfile(gen6, remove, row);
+        if (entry == gen6.end())
         {
-            Profile6 profile = getProfile(gen6[i]);
-
-            if (profile == remove)
-            {
-                gen6.erase(gen6.begin() + i);
-
-                writeJson(j);
-                break;
-            }
+            return false;
         }
+
+        gen6.erase(entry);
+        writeJson(j);
+        return true;
     }
 
-    void updateProfile(const Profile6 &update, const Profile6 &original)
+    bool updateProfile(const Profile6 &update, const Profile6 &original, std::optional<std::size_t> row)
     {
         json j = readJson();
 
         auto &gen6 = j["gen6"];
-        for (auto &i : gen6)
+        auto entry = findProfile(gen6, original, row);
+        if (entry == gen6.end())
         {
-            Profile6 profile = getProfile(i);
-
-            if (original == profile && original != update)
-            {
-                i = getJson(update);
-
-                writeJson(j);
-                break;
-            }
+            return false;
         }
+
+        if (update != original)
+        {
+            entry->erase("tsv");
+            entry->erase("trv");
+            entry->update(getJson(update));
+            writeJson(j);
+        }
+
+        return true;
     }
 }
 

@@ -21,17 +21,16 @@
 #include <Core/Parents/StationaryResult.hpp>
 #include <Core/RNG/MT.hpp>
 #include <Core/RNG/RNGList.hpp>
-#include <Core/Util/Utility.hpp>
 #include <Core/Util/SearchRange.hpp>
 #include <Core/Util/SearchResults.hpp>
 
-StationarySearcher6::StationarySearcher6(const DateTime &startTime, const DateTime &endTime, u32 startFrame, u32 endFrame, bool ivCount,
-                                         u8 ability, u8 synchNature, u8 gender, bool alwaysSynch, bool shinyLocked, const Profile6 &profile,
+StationarySearcher6::StationarySearcher6(u32 startSeed, u32 endSeed, u32 startFrame, u32 endFrame, bool ivCount, u8 ability,
+                                         u8 synchNature, u8 gender, bool alwaysSynch, bool shinyLocked, const Profile6 &profile,
                                          const StationaryFilter &filter) :
     profile(profile),
     filter(filter),
-    startTime(startTime),
-    endTime(endTime),
+    startSeed(startSeed),
+    endSeed(endSeed),
     startFrame(startFrame),
     endFrame(endFrame),
     ivCount(ivCount ? 3 : 0),
@@ -40,36 +39,28 @@ StationarySearcher6::StationarySearcher6(const DateTime &startTime, const DateTi
     pidCount(profile.getShinyCharm() ? 3 : 1),
     gender(gender),
     alwaysSynch(alwaysSynch),
-    shinyLocked(shinyLocked),
-    progress(0),
-    searching(false)
+    shinyLocked(shinyLocked)
 {
 }
 
 void StationarySearcher6::startSearch(int threads)
 {
-    searching = true;
-
-    u64 epochStart = Utility::getCitraTime(startTime);
-    u64 epochEnd = Utility::getCitraTime(endTime);
-
-    SearchRange::run(epochStart, epochEnd, threads, [this](u64 first, u64 last) { search(first, last); });
+    SearchRange::run<1>(startSeed, endSeed, threads, [this](u64 first, u64 last) { search(first, last); });
 }
 
 void StationarySearcher6::cancelSearch()
 {
-    searching = false;
+    cancelled = true;
 }
 
-int StationarySearcher6::getProgress() const
+u64 StationarySearcher6::getProgress() const
 {
     return progress;
 }
 
-int StationarySearcher6::getMaxProgress() const
+u64 StationarySearcher6::getMaxProgress() const
 {
-    auto val = static_cast<int>((Utility::getCitraTime(endTime) - Utility::getCitraTime(startTime)) / 1000);
-    return val + 1;
+    return startSeed <= endSeed ? static_cast<u64>(endSeed) - startSeed + 1 : 0;
 }
 
 std::vector<StationaryResult> StationarySearcher6::getResults()
@@ -79,23 +70,25 @@ std::vector<StationaryResult> StationarySearcher6::getResults()
     return data;
 }
 
-void StationarySearcher6::search(u64 epochStart, u64 epochEnd)
+void StationarySearcher6::search(u64 firstSeed, u64 lastSeed)
 {
     SearchResults<StationaryResult> pending(results, mutex);
-    u32 saveVariable = profile.getTimeVariable();
-    u32 timeVariable = profile.getSaveVariable();
     u16 trainerXor = profile.getTrainerXor();
 
-    DateTime target = DateTime(Utility::getNormalTime(epochStart));
-    for (u64 epoch = epochStart; epoch <= epochEnd && searching; epoch += 1000, target.addSeconds(1))
+    for (u64 seed = firstSeed; seed <= lastSeed && !cancelled; seed++)
     {
-        u32 initialSeed = static_cast<u32>(saveVariable + epoch + timeVariable);
-
+        const u32 initialSeed = static_cast<u32>(seed);
         MT mt(initialSeed, startFrame);
         RNGList<u32, MT, 128> rngList(mt);
 
-        for (u32 frame = startFrame; frame <= endFrame; frame++, rngList.advanceState())
+        for (u64 frame = startFrame; frame <= endFrame; frame++, rngList.advanceState())
         {
+            if (frame % 1024 == 0 && cancelled)
+            {
+                pending.flush();
+                return;
+            }
+
             StationaryResult result(initialSeed, trainerXor);
 
             if (!alwaysSynch)
@@ -162,8 +155,7 @@ void StationarySearcher6::search(u64 epochStart, u64 epochEnd)
 
             if (filter.compareTraits(result))
             {
-                result.setTarget(target);
-                result.setFrame(frame);
+                result.setFrame(static_cast<u32>(frame));
 
                 pending.add(result);
             }

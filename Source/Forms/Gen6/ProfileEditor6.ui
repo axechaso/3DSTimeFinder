@@ -61,41 +61,21 @@
      </item>
     </widget>
    </item>
-   <item row="2" column="0">
-    <widget class="QLabel" name="labelProfileSaveVariable">
-     <property name="text">
-      <string>Save Variable</string>
-     </property>
-    </widget>
-   </item>
-   <item row="2" column="1">
-    <widget class="TextBox" name="textBoxProfileSaveVariable"/>
-   </item>
-   <item row="4" column="0" colspan="2">
+   <item row="2" column="0" colspan="2">
     <widget class="QCheckBox" name="checkBoxShinyCharm">
      <property name="text">
       <string>Shiny Charm</string>
      </property>
     </widget>
    </item>
-   <item row="3" column="0">
-    <widget class="QLabel" name="labelProfileTimeVariable">
-     <property name="text">
-      <string>Time Variable</string>
-     </property>
-    </widget>
-   </item>
-   <item row="3" column="1">
-    <widget class="TextBox" name="textBoxProfileTimeVariable"/>
-   </item>
-   <item row="4" column="2" colspan="2">
+   <item row="2" column="2" colspan="2">
     <widget class="QDialogButtonBox" name="buttonBox">
      <property name="standardButtons">
       <set>QDialogButtonBox::Cancel|QDialogButtonBox::Ok</set>
      </property>
     </widget>
    </item>
-   <item row="0" column="2" rowspan="4" colspan="2" alignment="Qt::AlignTop">
+   <item row="0" column="2" rowspan="2" colspan="2" alignment="Qt::AlignTop">
     <widget class="ProfileTrainerEditor" name="trainerEditor"/>
    </item>
   </layout>
@@ -106,17 +86,10 @@
    <extends>QWidget</extends>
    <header>Forms/Controls/ProfileTrainerEditor.hpp</header>
   </customwidget>
-  <customwidget>
-   <class>TextBox</class>
-   <extends>QLineEdit</extends>
-   <header>Forms/Controls/TextBox.hpp</header>
-  </customwidget>
  </customwidgets>
  <tabstops>
   <tabstop>lineEditProfileName</tabstop>
   <tabstop>comboBoxProfileVersion</tabstop>
-  <tabstop>textBoxProfileSaveVariable</tabstop>
-  <tabstop>textBoxProfileTimeVariable</tabstop>
   <tabstop>trainerEditor</tabstop>
   <tabstop>checkBoxShinyCharm</tabstop>
  </tabstops>

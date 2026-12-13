@@ -51,10 +51,6 @@ QVariant ProfileModel6::data(const QModelIndex &index, int role) const
             return QString::number(profile.getTRV(), 16).toUpper();
         case 6:
             return profile.getShinyCharm() ? "Yes" : "No";
-        case 7:
-            return QString::number(profile.getSaveVariable(), 16);
-        case 8:
-            return QString::number(profile.getTimeVariable(), 16);
         }
     }
     return QVariant();

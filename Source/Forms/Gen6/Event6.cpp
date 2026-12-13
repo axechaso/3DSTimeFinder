@@ -18,6 +18,7 @@
  */
 
 #include "Event6.hpp"
+#include "SeedSearch6.hpp"
 #include "ui_Event6.h"
 #include <Core/Gen6/EventSearcher6.hpp>
 #include <Core/Parents/EventResult.hpp>
@@ -74,7 +75,7 @@ void Event6::updateProfiles()
 
 void Event6::setupModels()
 {
-    model = new EventModel(ui->tableView);
+    model = new EventModel(ui->tableView, false);
 
     ui->tableView->setModel(model);
 
@@ -99,19 +100,6 @@ void Event6::setupModels()
     ui->textBoxPID->setValues(InputType::Seed32Bit);
     ui->textBoxEC->setValues(InputType::Seed32Bit);
 
-    ui->dateTimeEditStartDate->setCalendarPopup(true);
-    ui->dateTimeEditEndDate->setCalendarPopup(true);
-
-    QDateTime minDT(QDate(2000, 1, 1), QTime(0, 0, 0));
-    ui->dateTimeEditStartDate->setMinimumDateTime(minDT);
-    ui->dateTimeEditEndDate->setMinimumDateTime(minDT);
-
-    QDateTime maxDT(QDate(2000, 2, 19), QTime(17, 2, 48));
-    ui->dateTimeEditStartDate->setMaximumDateTime(maxDT);
-    ui->dateTimeEditEndDate->setMaximumDateTime(maxDT);
-
-    ui->dateTimeEditEndDate->setDateTime(maxDT);
-
     connect(ui->pushButtonProfileManager, &QPushButton::clicked, this, &Event6::profileManager);
     connect(ui->comboBoxProfiles, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &Event6::profilesIndexChanged);
     connect(ui->pushButtonSearch, &QPushButton::clicked, this, &Event6::search);
@@ -128,18 +116,14 @@ void Event6::setupModels()
 
 void Event6::search()
 {
-    DateTime start = ui->dateTimeEditStartDate->getDateTime();
-    DateTime end = ui->dateTimeEditEndDate->getDateTime();
-    u32 frameStart = ui->textBoxStartFrame->getUInt();
-    u32 frameEnd = ui->textBoxEndFrame->getUInt();
-
-    if (start > end)
+    const auto seeds = readSeedRange6(this, ui->textBoxStartSeed, ui->textBoxEndSeed);
+    if (!seeds)
     {
-        QMessageBox error;
-        error.setText("Set end date to be after start date.");
-        error.exec();
         return;
     }
+
+    u32 frameStart = ui->textBoxStartFrame->getUInt();
+    u32 frameEnd = ui->textBoxEndFrame->getUInt();
     if (frameStart > frameEnd)
     {
         QMessageBox error;
@@ -170,7 +154,8 @@ void Event6::search()
     ivTemplate[5] = ui->checkBoxSpe->isChecked() ? static_cast<u8>(ui->spinBoxSpe->value()) : 255;
 
     auto *searcher
-        = new EventSearcher6(start, end, frameStart, frameEnd, ivCount, type, profiles[ui->comboBoxProfiles->currentIndex()], filter);
+        = new EventSearcher6(seeds->start, seeds->end, frameStart, frameEnd, ivCount, type,
+                             profiles[ui->comboBoxProfiles->currentIndex()], filter);
     searcher->setLocks(ui->checkBoxAbilityLock->isChecked(), static_cast<u8>(ui->comboBoxAbilityLocked->currentIndex()),
                        ui->checkBoxNatureLocked->isChecked(), static_cast<u8>(ui->comboBoxNatureLocked->currentIndex()),
                        ui->checkBoxGenderLocked->isChecked(), static_cast<u8>(ui->comboBoxGenderLocked->currentIndex()));
@@ -181,7 +166,8 @@ void Event6::search()
     disconnect(ui->pushButtonCancel, &QPushButton::clicked, nullptr, nullptr);
     connect(ui->pushButtonCancel, &QPushButton::clicked, [searcher] { searcher->cancelSearch(); });
 
-    ui->progressBar->setRange(0, searcher->getMaxProgress());
+    const u64 totalSeeds = searcher->getMaxProgress();
+    setupSeedProgress6(ui->progressBar, totalSeeds);
 
     QSettings settings;
     int threads = settings.value("settings/threads", QThread::idealThreadCount()).toInt();
@@ -191,7 +177,7 @@ void Event6::search()
 
     auto *timer = new QTimer();
     connect(timer, &QTimer::timeout, [=] {
-        ui->progressBar->setValue(searcher->getProgress());
+        updateSeedProgress6(ui->progressBar, searcher->getProgress(), totalSeeds);
         model->addItems(searcher->getResults());
     });
     connect(thread, &QThread::finished, timer, &QTimer::stop);
@@ -199,7 +185,7 @@ void Event6::search()
     connect(timer, &QTimer::destroyed, [=] {
         ui->pushButtonSearch->setEnabled(true);
         ui->pushButtonCancel->setEnabled(false);
-        ui->progressBar->setValue(searcher->getProgress());
+        updateSeedProgress6(ui->progressBar, searcher->getProgress(), totalSeeds);
         model->addItems(searcher->getResults());
         delete searcher;
     });
@@ -221,8 +207,6 @@ void Event6::profilesIndexChanged(int index)
     if (index >= 0)
     {
         auto profile = profiles[index];
-        ui->labelProfileSaveValue->setText(QString::number(profile.getSaveVariable(), 16));
-        ui->labelProfileTimeValue->setText(QString::number(profile.getTimeVariable(), 16));
         setProfileTrainerLabels(profile, ui->labelProfileTID, ui->labelProfileSID, ui->labelProfileTIDValue, ui->labelProfileSIDValue);
         ui->labelProfileGameValue->setText(QString::fromStdString(profile.getVersionString()));
         ui->labelProfileShinyCharmValue->setText(profile.getShinyCharm() ? "Yes" : "No");

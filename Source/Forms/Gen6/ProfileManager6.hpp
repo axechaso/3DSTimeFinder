@@ -44,6 +44,7 @@ private:
     ProfileModel6 *model;
 
     void setupModels();
+    void reloadProfiles();
 
 private slots:
     void create();

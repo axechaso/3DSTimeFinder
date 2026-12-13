@@ -39,13 +39,13 @@ void MT::initialize(u32 seed)
 
 void MT::advanceFrames(u32 frames)
 {
-    frames += index;
-    while (frames >= 624)
+    u64 remaining = static_cast<u64>(frames) + index;
+    while (remaining >= 624)
     {
         shuffle();
-        frames -= 624;
+        remaining -= 624;
     }
-    index = frames;
+    index = remaining;
 }
 
 u32 MT::next()

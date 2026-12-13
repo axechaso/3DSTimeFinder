@@ -6,6 +6,15 @@ RNG Tool to assist in RNGing with the Citra emulator. Currently supports:
 - Gen 7 Wild
 - Gen 7 IDs
 
+## Gen 6 seed searches
+
+In **Gen 6 Stationary** or **Gen 6 Event**, set **Start Seed** and **End Seed** as hexadecimal numbers between
+`00000000` and `FFFFFFFF`. The search includes both endpoints. Use the same seed in both fields to search just
+that seed, and set the frame range for your target.
+
+Double-click the eight-digit **Seed** in the first result column to copy it. Paste it into TinyFinder to find the
+corresponding time.
+
 ## Save profiles
 
 In the Gen 6 or Gen 7 Profile Manager, create or edit a profile and choose **TSV / TRV** in the trainer information menu.

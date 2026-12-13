@@ -22,7 +22,6 @@
 
 #include <Core/Gen6/Profile6.hpp>
 #include <Core/Parents/StationaryFilter.hpp>
-#include <Core/Util/DateTime.hpp>
 #include <atomic>
 #include <mutex>
 
@@ -31,29 +30,29 @@ class StationaryResult;
 class StationarySearcher6
 {
 public:
-    StationarySearcher6(const DateTime &startTime, const DateTime &endTime, u32 startFrame, u32 endFrame, bool ivCount, u8 ability,
+    StationarySearcher6(u32 startSeed, u32 endSeed, u32 startFrame, u32 endFrame, bool ivCount, u8 ability,
                         u8 synchNature, u8 gender, bool alwaysSynch, bool shinyLocked, const Profile6 &profile,
                         const StationaryFilter &filter);
     void startSearch(int threads);
     void cancelSearch();
-    int getProgress() const;
-    int getMaxProgress() const;
+    u64 getProgress() const;
+    u64 getMaxProgress() const;
     std::vector<StationaryResult> getResults();
 
 private:
     Profile6 profile;
     StationaryFilter filter;
-    DateTime startTime, endTime;
+    u32 startSeed, endSeed;
     u32 startFrame, endFrame;
     u8 ivCount, ability, synchNature, pidCount, gender;
     bool alwaysSynch, shinyLocked;
 
     std::vector<StationaryResult> results;
     std::mutex mutex;
-    std::atomic_int progress;
-    std::atomic_bool searching;
+    std::atomic<u64> progress { 0 };
+    std::atomic_bool cancelled { false };
 
-    void search(u64 epochStart, u64 epochEnd);
+    void search(u64 firstSeed, u64 lastSeed);
 };
 
 #endif // STATIONARYSEARCHER6_HPP

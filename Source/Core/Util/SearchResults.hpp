@@ -8,7 +8,7 @@ template <typename ResultType>
 class SearchResults
 {
 public:
-    // A worker flushes at the end of each second, before publishing progress.
+    // A worker flushes after each seed (Gen 6) or second (Gen 7), before publishing progress.
     SearchResults(std::vector<ResultType> &published, std::mutex &mutex) : published(published), mutex(mutex)
     {
     }

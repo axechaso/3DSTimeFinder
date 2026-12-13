@@ -20,6 +20,8 @@
 #ifndef PROFILELOADER_HPP
 #define PROFILELOADER_HPP
 
+#include <cstddef>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -35,8 +37,8 @@ namespace ProfileLoader6
 {
     std::vector<Profile6> getProfiles();
     void addProfile(const Profile6 &profile);
-    void removeProfile(const Profile6 &remove);
-    void updateProfile(const Profile6 &update, const Profile6 &original);
+    bool removeProfile(const Profile6 &remove, std::optional<std::size_t> row = std::nullopt);
+    bool updateProfile(const Profile6 &update, const Profile6 &original, std::optional<std::size_t> row = std::nullopt);
 }
 
 namespace ProfileLoader7

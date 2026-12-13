@@ -27,12 +27,13 @@ class EventResult;
 class EventModel : public TableModel<EventResult>
 {
 public:
-    EventModel(QObject *parent = nullptr);
+    EventModel(QObject *parent = nullptr, bool showDateTime = true);
     int columnCount(const QModelIndex &parent = QModelIndex()) const override;
     QVariant data(const QModelIndex &index, int role) const override;
     QVariant headerData(int section, Qt::Orientation orientation, int role) const override;
 
 private:
+    bool showDateTime;
     QStringList header = { "Date/Time", "Initial Seed", "Frame", "PID", "EC",     "Shiny", "HP",     "Atk",
                            "Def",       "SpA",          "SpD",   "Spe", "Nature", "Power", "Gender", "Ability" };
 };

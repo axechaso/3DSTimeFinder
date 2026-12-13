@@ -99,7 +99,7 @@ void TableView::outputModelTXT()
             {
                 QString entry = model->data(model->index(i, j)).toString();
                 body += (entry.isEmpty() ? "-" : entry);
-                if (i != columns - 1)
+                if (j != columns - 1)
                 {
                     body += "\t";
                 }

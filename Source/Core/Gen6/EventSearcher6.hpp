@@ -22,7 +22,6 @@
 
 #include <Core/Gen6/Profile6.hpp>
 #include <Core/Parents/EventFilter.hpp>
-#include <Core/Util/DateTime.hpp>
 #include <atomic>
 #include <mutex>
 
@@ -32,7 +31,7 @@ enum PIDType : int;
 class EventSearcher6
 {
 public:
-    EventSearcher6(const DateTime &startTime, const DateTime &endTime, u32 startFrame, u32 endFrame, u8 ivCount, PIDType pidType,
+    EventSearcher6(u32 startSeed, u32 endSeed, u32 startFrame, u32 endFrame, u8 ivCount, PIDType pidType,
                    const Profile6 &profile, const EventFilter &filter);
     void setLocks(bool abilityLocked, u8 ability, bool natureLocked, u8 nature, bool genderLocked, u8 gender);
     void setIDs(bool checkInfo, u16 tid, u16 sid, bool ownID);
@@ -40,14 +39,14 @@ public:
     void setIVTemplate(const std::array<u8, 6> &ivs);
     void startSearch(int threads);
     void cancelSearch();
-    int getProgress() const;
-    int getMaxProgress() const;
+    u64 getProgress() const;
+    u64 getMaxProgress() const;
     std::vector<EventResult> getResults();
 
 private:
     Profile6 profile;
     EventFilter filter;
-    DateTime startTime, endTime;
+    u32 startSeed, endSeed;
     u32 startFrame, endFrame;
     u8 ivCount, ability, nature, gender;
     bool otherInfo, abilityLocked, natureLocked, genderLocked, ownID;
@@ -58,10 +57,10 @@ private:
 
     std::vector<EventResult> results;
     std::mutex mutex;
-    std::atomic_int progress;
-    std::atomic_bool searching;
+    std::atomic<u64> progress { 0 };
+    std::atomic_bool cancelled { false };
 
-    void search(u64 epochStart, u64 epochEnd);
+    void search(u64 firstSeed, u64 lastSeed);
 };
 
 #endif // EVENTSEARCHER6_HPP

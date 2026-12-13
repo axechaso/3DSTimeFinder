@@ -18,33 +18,8 @@
  */
 
 #include "Profile6.hpp"
+#include <Core/Util/Game.hpp>
 
-Profile6::Profile6() : saveVariable(0), timeVariable(0)
+Profile6::Profile6() : Profile("None", 12345, 54321, Game::X, false)
 {
-}
-
-Profile6::Profile6(const std::string &name, u32 saveVariable, u32 timeVariable, u16 tid, u16 sid, Game version, bool shinyCharm,
-                   std::optional<u16> trainerXorOverride) :
-    Profile(name, tid, sid, version, shinyCharm, trainerXorOverride), saveVariable(saveVariable), timeVariable(timeVariable)
-{
-}
-
-u32 Profile6::getSaveVariable() const
-{
-    return saveVariable;
-}
-
-u32 Profile6::getTimeVariable() const
-{
-    return timeVariable;
-}
-
-bool Profile6::operator==(const Profile6 &other) const
-{
-    return Profile::operator==(other) && saveVariable == other.saveVariable && timeVariable == other.timeVariable;
-}
-
-bool Profile6::operator!=(const Profile6 &other) const
-{
-    return !(operator==(other));
 }

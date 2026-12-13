@@ -8,7 +8,7 @@
 
 namespace SearchRange
 {
-    template <typename Search>
+    template <u64 step = 1000, typename Search>
     void run(u64 first, u64 last, int threads, Search search)
     {
         if (first > last)
@@ -16,11 +16,10 @@ namespace SearchRange
             return;
         }
 
-        constexpr u64 step = 1000;
-        const u64 seconds = (last - first) / step + 1;
-        const u64 workers = std::min<u64>(seconds, std::max(1, threads));
-        const u64 baseSize = seconds / workers;
-        const u64 remainder = seconds % workers;
+        const u64 count = (last - first) / step + 1;
+        const u64 workers = std::min<u64>(count, std::max(1, threads));
+        const u64 baseSize = count / workers;
+        const u64 remainder = count % workers;
 
         std::vector<std::future<void>> tasks;
         tasks.reserve(workers);

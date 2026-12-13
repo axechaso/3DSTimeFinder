@@ -21,14 +21,19 @@
 #include <Core/Parents/StationaryResult.hpp>
 #include <Core/Util/Utility.hpp>
 
-StationaryModel::StationaryModel(QObject *parent) : TableModel<StationaryResult>(parent)
+StationaryModel::StationaryModel(QObject *parent, bool showDateTime) : TableModel<StationaryResult>(parent), showDateTime(showDateTime)
 {
+    if (!showDateTime)
+    {
+        header.removeFirst();
+        header[0] = "Seed";
+    }
 }
 
 int StationaryModel::columnCount(const QModelIndex &parent) const
 {
     (void)parent;
-    return 16;
+    return header.size();
 }
 
 QVariant StationaryModel::data(const QModelIndex &index, int role) const
@@ -36,13 +41,16 @@ QVariant StationaryModel::data(const QModelIndex &index, int role) const
     if (role == Qt::DisplayRole)
     {
         const auto &frame = model[index.row()];
-        int column = index.column();
+        int column = index.column() + (showDateTime ? 0 : 1);
         switch (column)
         {
         case 0:
             return QString::fromStdString(frame.getDateTime());
         case 1:
-            return QString::number(frame.getSeed(), 16).toUpper();
+        {
+            QString seed = QString::number(frame.getSeed(), 16).toUpper();
+            return showDateTime ? seed : seed.rightJustified(8, '0');
+        }
         case 2:
             return frame.getFrame();
         case 3:

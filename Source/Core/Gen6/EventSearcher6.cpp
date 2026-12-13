@@ -23,22 +23,19 @@
 #include <Core/RNG/RNGList.hpp>
 #include <Core/Util/Game.hpp>
 #include <Core/Util/PIDType.hpp>
-#include <Core/Util/Utility.hpp>
 #include <Core/Util/SearchRange.hpp>
 #include <Core/Util/SearchResults.hpp>
 
-EventSearcher6::EventSearcher6(const DateTime &startTime, const DateTime &endTime, u32 startFrame, u32 endFrame, u8 ivCount,
-                               PIDType pidType, const Profile6 &profile, const EventFilter &filter) :
+EventSearcher6::EventSearcher6(u32 startSeed, u32 endSeed, u32 startFrame, u32 endFrame, u8 ivCount, PIDType pidType,
+                               const Profile6 &profile, const EventFilter &filter) :
     profile(profile),
     filter(filter),
-    startTime(startTime),
-    endTime(endTime),
+    startSeed(startSeed),
+    endSeed(endSeed),
     startFrame(startFrame),
     endFrame(endFrame),
     ivCount(ivCount),
-    pidType(pidType),
-    progress(0),
-    searching(false)
+    pidType(pidType)
 {
 }
 
@@ -73,28 +70,22 @@ void EventSearcher6::setIVTemplate(const std::array<u8, 6> &ivs)
 
 void EventSearcher6::startSearch(int threads)
 {
-    searching = true;
-
-    u64 epochStart = Utility::getCitraTime(startTime);
-    u64 epochEnd = Utility::getCitraTime(endTime);
-
-    SearchRange::run(epochStart, epochEnd, threads, [this](u64 first, u64 last) { search(first, last); });
+    SearchRange::run<1>(startSeed, endSeed, threads, [this](u64 first, u64 last) { search(first, last); });
 }
 
 void EventSearcher6::cancelSearch()
 {
-    searching = false;
+    cancelled = true;
 }
 
-int EventSearcher6::getProgress() const
+u64 EventSearcher6::getProgress() const
 {
     return progress;
 }
 
-int EventSearcher6::getMaxProgress() const
+u64 EventSearcher6::getMaxProgress() const
 {
-    auto val = static_cast<int>((Utility::getCitraTime(endTime) - Utility::getCitraTime(startTime)) / 1000);
-    return val + 1;
+    return startSeed <= endSeed ? static_cast<u64>(endSeed) - startSeed + 1 : 0;
 }
 
 std::vector<EventResult> EventSearcher6::getResults()
@@ -104,24 +95,26 @@ std::vector<EventResult> EventSearcher6::getResults()
     return data;
 }
 
-void EventSearcher6::search(u64 epochStart, u64 epochEnd)
+void EventSearcher6::search(u64 firstSeed, u64 lastSeed)
 {
     SearchResults<EventResult> pending(results, mutex);
-    u32 save = profile.getSaveVariable();
-    u32 time = profile.getTimeVariable();
     u16 trainerXor = ownID ? profile.getTrainerXor() : (tid ^ sid);
     u8 counter = (profile.getVersion() & Game::ORAS) ? 2 : 1;
 
-    DateTime target = DateTime(Utility::getNormalTime(epochStart));
-    for (u64 epoch = epochStart; epoch <= epochEnd && searching; epoch += 1000, target.addSeconds(1))
+    for (u64 seed = firstSeed; seed <= lastSeed && !cancelled; seed++)
     {
-        u32 initialSeed = save + time + epoch;
-
+        const u32 initialSeed = static_cast<u32>(seed);
         MT mt(initialSeed, startFrame);
         RNGList<u32, MT, 128> rngList(mt);
 
-        for (u32 frame = startFrame; frame <= endFrame; frame++, rngList.advanceState())
+        for (u64 frame = startFrame; frame <= endFrame; frame++, rngList.advanceState())
         {
+            if (frame % 1024 == 0 && cancelled)
+            {
+                pending.flush();
+                return;
+            }
+
             EventResult result(initialSeed, trainerXor);
 
             bool matches = true;
@@ -203,8 +196,7 @@ void EventSearcher6::search(u64 epochStart, u64 epochEnd)
             result.calcHiddenPower();
             if (filter.compareTraits(result))
             {
-                result.setTarget(target);
-                result.setFrame(frame);
+                result.setFrame(static_cast<u32>(frame));
 
                 pending.add(result);
             }
