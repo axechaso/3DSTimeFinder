@@ -3,7 +3,7 @@
 `SearchBenchmark` reports the median time for the search and final result collection. Its result fingerprint covers the
 fields displayed in the app, including date and time for Gen 7, and is independent of worker order.
 
-All workloads search frames 298 through 809. Gen 6 searches consecutive 32-bit seeds starting at `B7C81E8C`.
+The four default workloads search frames 298 through 809. Gen 6 searches consecutive 32-bit seeds starting at `B7C81E8C`.
 Gen 7 searches consecutive seconds starting at `2026-05-09 23:59:40`.
 
 | Workload | Seeds or seconds | Filters |
@@ -33,10 +33,21 @@ ctest --test-dir build/search-after --output-on-failure
 .\build\search-after\SearchBenchmark.exe 4 9 high-iv-shiny
 ```
 
-The benchmark arguments select the number of workers, the number of runs, and the workload. Omit the workload to run all
-four. The regression checks counts and fingerprints for every search with one and four workers. It also checks inclusive
-Gen 6 seed and frame bounds, the total progress count for the full 32-bit seed range, cancellation, and Gen 7 time range
-behavior.
+The benchmark arguments select the number of workers, the number of runs, and the workload. Omit the workload to run the
+four default workloads. The regression checks counts and fingerprints for those searches with one and four workers. It
+also checks inclusive Gen 6 seed and frame bounds, the total progress count for the full 32-bit seed range, cancellation,
+and Gen 7 time range behavior.
+
+## Measure shiny searches with six perfect IVs
+
+`perfect-shiny` runs separately from the default workloads. It measures Gen 6 ORAS stationary searches with and without
+the Shiny Charm, using any shiny type and all six IVs set to 31, with no guaranteed perfect IVs. Both searches cover
+65,536 seeds from `00030000` through `0003FFFF` and the default frames 478 through 10000. With TID 43828 and SID 0,
+seed `0003EF1A` at frame 3909 is a known match with PID `5832F306`.
+
+```powershell
+.\build\search-after\SearchBenchmark.exe 4 3 perfect-shiny
+```
 
 ## Compare with 1.2.0
 

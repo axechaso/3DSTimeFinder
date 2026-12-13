@@ -21,6 +21,7 @@
 #define MT_HPP
 
 #include <Core/Util/Global.hpp>
+#include <atomic>
 
 class MT
 {
@@ -28,6 +29,9 @@ public:
     explicit MT(u32 seed, u32 frames = 0);
     void advanceFrames(u32 frames);
     u32 next();
+
+    // Consumes RNG state while looking for six consecutive outputs with their top five bits set.
+    bool containsPerfectIVs(u64 offset, u64 count, const std::atomic_bool &cancelled);
 
 private:
     alignas(16) u32 mt[624];

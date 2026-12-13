@@ -13,8 +13,15 @@ In **Gen 6 Stationary** or **Gen 6 Event**, set **Start Seed** and **End Seed** 
 that seed, and set the frame range for your target.
 
 The default range `00000000`–`FFFFFFFF` covers the entire 32-bit seed space. Set your filters before searching, as a
-broad search can return enough results to use substantial memory. For a high-IV shiny search, start with
-`00000000`–`00000FFF`. If you want more matches, continue in batches starting at `00001000`.
+broad search can return enough results to use substantial memory.
+
+In **Gen 6 Stationary**, select **3 IVs** only for encounters that guarantee three perfect IVs, and set **Shiny Charm** in
+your profile to match your save. With the charm, adjacent frames can share a PID and IVs while having different ECs.
+
+If you require a shiny and set all six IV filters to 31, matches are extremely rare with **3 IVs** unchecked and no
+Shiny Charm. For the default frames 478–10000 with other traits unrestricted, a uniform RNG model predicts an average
+of about nine matches across the full seed space. To scan in batches, start with `00000000`–`0FFFFFFF`, then try
+`10000000`–`1FFFFFFF` and continue as needed. Each batch covers one-sixteenth of the seed space.
 
 Double-click the eight-digit **Seed** in the first result column to copy it. Paste it into TinyFinder to find the
 corresponding time.

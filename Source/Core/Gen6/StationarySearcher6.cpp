@@ -74,10 +74,31 @@ void StationarySearcher6::search(u64 firstSeed, u64 lastSeed)
 {
     SearchResults<StationaryResult> pending(results, mutex);
     u16 trainerXor = profile.getTrainerXor();
+    const bool scanPerfectIVs = ivCount == 0 && endFrame >= startFrame
+        && static_cast<u64>(endFrame) - startFrame + 1 >= 128 && filter.requiresPerfectIVs();
+    const u64 synchOffset = alwaysSynch ? 0 : 60;
+    const u64 firstIV = startFrame + synchOffset + 2;
+    const u64 lastIV = endFrame + synchOffset + pidCount + 6;
 
     for (u64 seed = firstSeed; seed <= lastSeed && !cancelled; seed++)
     {
         const u32 initialSeed = static_cast<u32>(seed);
+        if (scanPerfectIVs)
+        {
+            // EC and at least one PID precede the IVs. A shiny PID can end the PID rolls early.
+            MT scan(initialSeed);
+            const bool hasPerfectIVs = scan.containsPerfectIVs(firstIV, lastIV - firstIV + 1, cancelled);
+            if (cancelled)
+            {
+                return;
+            }
+            if (!hasPerfectIVs)
+            {
+                progress++;
+                continue;
+            }
+        }
+
         MT mt(initialSeed, startFrame);
         RNGList<u32, MT, 128> rngList(mt);
 

@@ -27,6 +27,12 @@ class StationaryFilter : public ResultFilter
 public:
     StationaryFilter(const std::array<u8, 6> &minIV, const std::array<u8, 6> &maxIV, const std::vector<bool> &nature,
                      const std::vector<bool> &hiddenPower, u8 ability, u8 shiny, u8 gender);
+
+    bool requiresPerfectIVs() const
+    {
+        constexpr std::array<u8, 6> perfectIVs { 31, 31, 31, 31, 31, 31 };
+        return minIV == perfectIVs && maxIV == perfectIVs;
+    }
 };
 
 #endif // STATIONARYFILTER_HPP

@@ -335,6 +335,139 @@ namespace
         }
     }
 
+    void verifyPerfectIVSearch6()
+    {
+        // std::mt19937 yields six 31 IVs at output indices 3971–3976 (zero-based).
+        // The preceding PID is square shiny with TID AB34 and SID 0. The two earlier PIDs are not shiny.
+        struct Fixture
+        {
+            u32 seed, frame, pid;
+            u16 tid;
+            std::array<u32, 3> ecs;
+        };
+        constexpr Fixture ordinary { 0x0003ef1a, 3909, 0x5832f306, 0xab34, { 0x8867672b, 0x16759766, 0x30684c87 } };
+        // Six perfect IV words start at index 66763 (position 619 of a 624-word block).
+        constexpr Fixture crossing { 0x011a82bf, 66701, 0xb68f2ac6, 0x9c49, { 0xfe8d6d76, 0x441f5ac5, 0x6bdd42f5 } };
+        constexpr u32 frame = ordinary.frame;
+        constexpr u32 syncedFrame = frame + 60;
+        constexpr std::array<u8, 6> referenceMinIV { 30, 31, 31, 31, 31, 31 };
+        const auto isPerfect = [](const StationaryResult &result) {
+            for (u8 i = 0; i < maxIV.size(); ++i)
+            {
+                if (result.getIV(i) != maxIV[i])
+                {
+                    return false;
+                }
+            }
+            return true;
+        };
+
+        struct Scenario
+        {
+            std::string_view name;
+            u32 startFrame, endFrame;
+            std::vector<u32> expectedFrames;
+            bool charm = false, synch = false, locked = false;
+            u8 shiny = 3;
+            bool excludeDark = false;
+            int threads = 1;
+            bool crossesBlock = false;
+        };
+        for (const auto &test : {
+                 Scenario { .name = "first frame", .startFrame = frame, .endFrame = frame + 127,
+                            .expectedFrames = { frame }, .shiny = 255 },
+                 Scenario { .name = "last frame", .startFrame = frame - 127, .endFrame = frame, .expectedFrames = { frame } },
+                 Scenario { .name = "charm and multiple MT blocks", .startFrame = frame - 700, .endFrame = frame,
+                            .expectedFrames = { frame - 2, frame - 1, frame }, .charm = true, .threads = 4 },
+                 Scenario { .name = "always synchronize", .startFrame = syncedFrame - 2, .endFrame = syncedFrame + 125,
+                            .expectedFrames = { syncedFrame - 2, syncedFrame - 1, syncedFrame }, .charm = true, .synch = true },
+                 Scenario { .name = "locked PID", .startFrame = frame - 2, .endFrame = frame + 125,
+                            .expectedFrames = { frame - 2, frame - 1, frame }, .charm = true, .locked = true, .shiny = 255 },
+                 Scenario { .name = "locked shiny filter", .startFrame = frame - 2, .endFrame = frame + 125,
+                            .expectedFrames = {}, .charm = true, .locked = true },
+                 Scenario { .name = "excluded hidden power", .startFrame = frame - 2, .endFrame = frame + 125,
+                            .expectedFrames = {}, .charm = true, .excludeDark = true },
+                 Scenario { .name = "IVs straddle a twist", .startFrame = crossing.frame - 127, .endFrame = crossing.frame,
+                            .expectedFrames = { crossing.frame - 2, crossing.frame - 1, crossing.frame }, .charm = true,
+                            .crossesBlock = true },
+             })
+        {
+            const auto fail = [&](std::string_view reason) {
+                throw std::runtime_error("Gen 6 perfect IV search (" + std::string(test.name) + "): " + std::string(reason));
+            };
+            const auto &fixture = test.crossesBlock ? crossing : ordinary;
+            const Profile6 profile("Perfect IV fixture", fixture.tid, 0, Game::OR, test.charm);
+            auto powers = allPowers;
+            powers[15] = !test.excludeDark;
+            const StationaryFilter strict(maxIV, maxIV, allNatures, powers, 255, test.shiny, 255);
+            // Relax one IV to use the ordinary search, then retain only perfect results as the reference.
+            const StationaryFilter relaxed(referenceMinIV, maxIV, allNatures, powers, 255, test.shiny, 255);
+            StationarySearcher6 reference(fixture.seed - 2, fixture.seed + 2, test.startFrame, test.endFrame, false, 255, 13, 127,
+                                          test.synch, test.locked, profile, relaxed);
+            StationarySearcher6 searcher(fixture.seed - 2, fixture.seed + 2, test.startFrame, test.endFrame, false, 255, 13, 127,
+                                         test.synch, test.locked, profile, strict);
+            reference.startSearch(1);
+            searcher.startSearch(test.threads);
+
+            std::vector<u64> expected, actual;
+            for (const auto &result : reference.getResults())
+            {
+                if (isPerfect(result))
+                {
+                    expected.push_back(hashResult<false>(result));
+                }
+            }
+            std::vector<u32> frames;
+            const u32 fixtureFrame = fixture.frame + (test.synch ? 60 : 0);
+            const u32 expectedPID = test.locked ? fixture.pid ^ 0x10000000 : fixture.pid;
+            for (const auto &result : searcher.getResults())
+            {
+                const u32 foundFrame = result.getFrame();
+                if (!isPerfect(result) || result.getSeed() != fixture.seed || foundFrame < fixtureFrame - 2 || foundFrame > fixtureFrame
+                    || result.getEC() != fixture.ecs[foundFrame - (fixtureFrame - 2)] || result.getPID() != expectedPID
+                    || result.getShiny() != (test.locked ? 0 : 2) || result.getHiddenPower() != 15)
+                {
+                    fail("incorrect fixture result");
+                }
+                frames.push_back(foundFrame);
+                actual.push_back(hashResult<false>(result));
+            }
+            std::sort(frames.begin(), frames.end());
+            std::sort(expected.begin(), expected.end());
+            std::sort(actual.begin(), actual.end());
+            if (frames != test.expectedFrames || actual != expected)
+            {
+                fail("the results differed from the fixture or the ordinary single-thread search");
+            }
+            if (searcher.getProgress() != 5 || searcher.getMaxProgress() != 5)
+            {
+                fail("completed progress did not include every seed");
+            }
+        }
+
+        const Profile6 profile("Perfect IV fixture", ordinary.tid, 0, Game::OR, false);
+        const StationaryFilter filter(maxIV, maxIV, allNatures, allPowers, 255, 3, 255);
+        constexpr u32 endSeed = std::numeric_limits<u32>::max();
+        StationarySearcher6 searcher(ordinary.seed, endSeed, frame, frame + 127, false, 255, 13, 127, false, false, profile, filter);
+        auto task = std::async(std::launch::async, [&] { searcher.startSearch(4); });
+        const auto deadline = Clock::now() + std::chrono::seconds(5);
+        bool foundFixture = false;
+        while (!foundFixture && Clock::now() < deadline && task.wait_for(std::chrono::milliseconds(1)) != std::future_status::ready)
+        {
+            const auto results = searcher.getResults();
+            foundFixture = std::any_of(results.begin(), results.end(), [&](const StationaryResult &result) {
+                return result.getSeed() == ordinary.seed && result.getFrame() == frame && result.getPID() == ordinary.pid;
+            });
+        }
+        searcher.cancelSearch();
+        task.get();
+        if (!foundFixture || searcher.getMaxProgress() != static_cast<u64>(endSeed) - ordinary.seed + 1
+            || searcher.getProgress() == 0 || searcher.getProgress() >= searcher.getMaxProgress())
+        {
+            throw std::runtime_error("Gen 6 perfect IV search did not publish its fixture and stop early when cancelled");
+        }
+    }
+
     void verifyGen6()
     {
         const StationaryFilter stationary({}, maxIV, allNatures, allPowers, 255, 255, 255);
@@ -369,6 +502,7 @@ namespace
         verifyLegacySeed(makeORASEvent, 0x69df83ee92bad983);
         verifySeedRangeAndCancellation(makeStationary);
         verifySeedRangeAndCancellation(makeORASEvent);
+        verifyPerfectIVSearch6();
     }
 
     void verifySearches()
@@ -438,12 +572,27 @@ int main(int argc, char *argv[])
         return 0;
     }
     const Options options { argc > 1 ? std::stoi(argv[1]) : 1, argc > 2 ? std::stoi(argv[2]) : 3, argc > 3 ? argv[3] : "" };
+    const bool perfectShiny = options.workload == "perfect-shiny";
     if (argc > 4 || options.threads < 1 || options.repeats < 1
-        || (!options.workload.empty() && std::find(workloads.begin(), workloads.end(), options.workload) == workloads.end()))
+        || (!perfectShiny && !options.workload.empty()
+            && std::find(workloads.begin(), workloads.end(), options.workload) == workloads.end()))
     {
-        std::cerr << "Usage: SearchBenchmark [threads] [repeats] [high-iv-shiny|shiny|tight-ivs|wide]\n";
+        std::cerr << "Usage: SearchBenchmark [threads] [repeats] [high-iv-shiny|shiny|tight-ivs|wide|perfect-shiny]\n";
         return 1;
     }
     std::cout << "search,workload,count,fingerprint,progress,maximum,median_ms\n";
+    if (perfectShiny)
+    {
+        const StationaryFilter filter(maxIV, maxIV, allNatures, allPowers, 255, 3, 255);
+        for (const bool shinyCharm : { false, true })
+        {
+            const Profile6 profile("Benchmark", 43828, 0, Game::OR, shinyCharm);
+            measure<false>(shinyCharm ? "Stationary6-ShinyCharm" : "Stationary6-NoCharm", options.workload, options, [&] {
+                return std::make_unique<StationarySearcher6>(0x00030000, 0x0003FFFF, 478, 10000, false, 255, 13, 127,
+                                                             false, false, profile, filter);
+            });
+        }
+        return 0;
+    }
     benchmark(options);
 }

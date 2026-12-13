@@ -19,6 +19,24 @@
 
 #include "MT.hpp"
 #include <Core/RNG/SIMD.hpp>
+#include <algorithm>
+
+namespace
+{
+    u32 temperHighBits(u32 value)
+    {
+        value ^= value >> 11;
+        value ^= (value << 7) & 0x9D2C5680;
+        value ^= (value << 15) & 0xEFC60000;
+        return value;
+    }
+
+    bool isPerfectIV(u32 value)
+    {
+        // MT's final right shift cannot affect the highest five bits.
+        return (temperHighBits(value) >> 27) == 31;
+    }
+}
 
 MT::MT(u32 seed, u32 frames)
 {
@@ -56,13 +74,79 @@ u32 MT::next()
         shuffle();
     }
 
-    u32 y = mt[index++];
-    y ^= (y >> 11);
-    y ^= (y << 7) & 0x9D2C5680;
-    y ^= (y << 15) & 0xEFC60000;
-    y ^= (y >> 18);
+    u32 y = temperHighBits(mt[index++]);
+    return y ^ (y >> 18);
+}
 
-    return y;
+bool MT::containsPerfectIVs(u64 offset, u64 count, const std::atomic_bool &cancelled)
+{
+    // Skip whole blocks with cancellation checks even when the starting frame is large.
+    while (offset >= static_cast<u64>(624 - index))
+    {
+        if (cancelled.load(std::memory_order_relaxed))
+        {
+            return false;
+        }
+        offset -= 624 - index;
+        shuffle();
+        index = 0;
+    }
+    index += static_cast<u16>(offset);
+
+    int suffix = 0;
+    while (count != 0 && !cancelled.load(std::memory_order_relaxed))
+    {
+        const int begin = index;
+        const int end = begin + static_cast<int>(std::min<u64>(count, 624 - begin));
+        count -= end - begin;
+
+        // A run crossing a block boundary starts in the previous block's suffix.
+        for (int i = begin; suffix != 0 && i < end && isPerfectIV(mt[i]); i++)
+        {
+            if (++suffix == 6)
+            {
+                return true;
+            }
+        }
+
+        // Every six-word window inside this block contains one sampled word.
+        for (int i = begin + 5; i < end; i += 6)
+        {
+            if (!isPerfectIV(mt[i]))
+            {
+                continue;
+            }
+
+            int first = i;
+            while (first > i - 5 && isPerfectIV(mt[first - 1]))
+            {
+                --first;
+            }
+            int last = i + 1;
+            while (last - first < 6 && last < end && isPerfectIV(mt[last]))
+            {
+                ++last;
+            }
+            if (last - first == 6)
+            {
+                return true;
+            }
+        }
+
+        index = static_cast<u16>(end);
+        if (count != 0)
+        {
+            suffix = 0;
+            while (suffix < 5 && end - suffix > begin && isPerfectIV(mt[end - suffix - 1]))
+            {
+                ++suffix;
+            }
+            shuffle();
+            index = 0;
+        }
+    }
+
+    return false;
 }
 
 void MT::shuffle()
