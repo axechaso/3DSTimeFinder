@@ -12,6 +12,10 @@ In **Gen 6 Stationary** or **Gen 6 Event**, set **Start Seed** and **End Seed** 
 `00000000` and `FFFFFFFF`. The search includes both endpoints. Use the same seed in both fields to search just
 that seed, and set the frame range for your target.
 
+The default range `00000000`–`FFFFFFFF` covers the entire 32-bit seed space. Set your filters before searching, as a
+broad search can return enough results to use substantial memory. For a high-IV shiny search, start with
+`00000000`–`00000FFF`. If you want more matches, continue in batches starting at `00001000`.
+
 Double-click the eight-digit **Seed** in the first result column to copy it. Paste it into TinyFinder to find the
 corresponding time.
 

@@ -21,11 +21,13 @@
 #define SEEDSEARCH6_HPP
 
 #include <Core/Util/Global.hpp>
+#include <Forms/Controls/Filter.hpp>
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QProgressBar>
 #include <QRegularExpression>
 #include <algorithm>
+#include <array>
 #include <limits>
 #include <optional>
 
@@ -54,6 +56,33 @@ inline std::optional<SeedRange6> readSeedRange6(QWidget *parent, QLineEdit *star
         return std::nullopt;
     }
     return SeedRange6 { start, end };
+}
+
+inline bool confirmLargeSeedSearch6(QWidget *parent, const SeedRange6 &seeds, u32 frameStart, u32 frameEnd, Filter *filter)
+{
+    const u64 seedCount = static_cast<u64>(seeds.end) - seeds.start + 1;
+    const u64 frameCount = static_cast<u64>(frameEnd) - frameStart + 1;
+    constexpr u64 maxRows = std::numeric_limits<int>::max();
+    if (seedCount <= maxRows / frameCount)
+    {
+        return true;
+    }
+
+    constexpr std::array<u8, 6> minIVs {};
+    constexpr std::array<u8, 6> maxIVs { 31, 31, 31, 31, 31, 31 };
+    if (filter->getAbility() != 255 || filter->getShiny() != 255 || filter->getGender() != 255
+        || filter->getMinIVs() != minIVs || filter->getMaxIVs() != maxIVs
+        || std::ranges::any_of(filter->getNatures(), [](bool allowed) { return !allowed; })
+        || std::ranges::any_of(filter->getHiddenPowers(), [](bool allowed) { return !allowed; }))
+    {
+        return true;
+    }
+
+    return QMessageBox::warning(parent, "Large unfiltered search",
+                                "This search may produce more results than the table can hold and may run out of memory. "
+                                "Continue anyway?",
+                                QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel)
+        == QMessageBox::Yes;
 }
 
 inline void setupSeedProgress6(QProgressBar *bar, u64 totalSeeds)

@@ -131,6 +131,10 @@ void Event6::search()
         error.exec();
         return;
     }
+    if (!confirmLargeSeedSearch6(this, *seeds, frameStart, frameEnd, ui->filter))
+    {
+        return;
+    }
 
     model->clearModel();
     ui->pushButtonSearch->setEnabled(false);
