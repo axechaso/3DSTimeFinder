@@ -49,6 +49,17 @@ seed `0003EF1A` at frame 3909 is a known match with PID `5832F306`.
 .\build\search-after\SearchBenchmark.exe 4 3 perfect-shiny
 ```
 
+`perfect-shiny7` measures USUM stationary searches with and without the Shiny Charm, plus grass wild and event searches
+without the charm. All four rows require any shiny type and six IVs of 31, with no guaranteed perfect IVs and no other
+filters. The event search rolls a random PID, uses the player's IDs, and rolls all six IVs. Each search covers 8,192
+consecutive seconds from `2026-05-11 16:12:56` and frames 478 through 10000, inclusive. With TID 12345 and SID 17847,
+seed `AD968532` at `2026-05-11 17:21:12` gives PID `8400F18E` at frame 6011 for stationary and event searches and
+at frame 5947 for the wild search.
+
+```powershell
+.\build\search-after\SearchBenchmark.exe 4 3 perfect-shiny7
+```
+
 ## Compare with 1.2.0
 
 The 1.2.0 benchmark and core use the time-based Gen 6 API. Build them together using the same compiler and flags as above.

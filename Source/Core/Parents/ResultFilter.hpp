@@ -51,6 +51,12 @@ public:
         return true;
     }
 
+    bool requiresPerfectIVs() const
+    {
+        constexpr std::array<u8, 6> perfectIVs { 31, 31, 31, 31, 31, 31 };
+        return minIV == perfectIVs && maxIV == perfectIVs;
+    }
+
     bool compareTraits(const Result &result) const
     {
         return (ability == 255 || ability == result.getAbility()) && (gender == 255 || gender == result.getGender())

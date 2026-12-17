@@ -21,12 +21,15 @@
 #define SFMT_HPP
 
 #include <Core/Util/Global.hpp>
+#include <atomic>
 
 class SFMT
 {
 public:
     explicit SFMT(u32 seed, u32 frames = 0);
-    void advanceFrames(u32 frames);
+    void advanceFrames(u64 frames);
+    // Check count consecutive start positions at offset from the next output.
+    bool containsPerfectIVs(u64 offset, u64 count, const std::atomic_bool &searching) const;
     u64 next();
 
 private:

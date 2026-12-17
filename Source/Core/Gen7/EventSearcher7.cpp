@@ -111,15 +111,29 @@ void EventSearcher7::search(u64 epochStart, u64 epochEnd)
     u32 offset = profile.getOffset();
     u16 trainerXor = ownID ? profile.getTrainerXor() : (tid ^ sid);
 
+    constexpr std::array<u8, 6> randomIVs { 255, 255, 255, 255, 255, 255 };
+    const u32 ivOffset = (ec == 0) + (pidType != PIDType::Specified);
+    const bool prefilter = startFrame <= endFrame && ivCount == 0 && filter.requiresPerfectIVs() && ivTemplate == randomIVs;
+
     DateTime target = DateTime(Utility::getNormalTime(epochStart, offset));
     for (u64 epoch = epochStart; epoch <= epochEnd && searching; epoch += 1000, target.addSeconds(1))
     {
         u32 initialSeed = Utility::calcInitialSeed(tick, epoch);
 
         SFMT sfmt(initialSeed, startFrame);
+        if (prefilter && !sfmt.containsPerfectIVs(ivOffset, static_cast<u64>(endFrame) - startFrame + 1, searching))
+        {
+            if (!searching)
+            {
+                break;
+            }
+            progress++;
+            continue;
+        }
+
         RNGList<u64, SFMT, 64> rngList(sfmt);
 
-        for (u32 frame = startFrame; frame <= endFrame; frame++, rngList.advanceState())
+        for (u64 frame = startFrame; frame <= endFrame; frame++, rngList.advanceState())
         {
             EventResult result(initialSeed, trainerXor);
 
@@ -188,7 +202,7 @@ void EventSearcher7::search(u64 epochStart, u64 epochEnd)
             if (filter.compareTraits(result))
             {
                 result.setTarget(target);
-                result.setFrame(frame);
+                result.setFrame(static_cast<u32>(frame));
 
                 pending.add(result);
             }

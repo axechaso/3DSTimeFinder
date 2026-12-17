@@ -505,6 +505,107 @@ namespace
         verifyPerfectIVSearch6();
     }
 
+    void verifyPerfectIVSearch7()
+    {
+        // The original SFMT stream has six consecutive perfect IV rolls at frame 6013.
+        const DateTime fixtureTime(2026, 5, 11, 17, 21, 12);
+        const auto fixtureDate = fixtureTime.toString();
+        constexpr u32 fixtureSeed = 0xAD968532;
+        constexpr u32 fixtureEC = 0x4F7D84C4;
+        constexpr u32 charmEC = 0xBE8B89CC;
+        constexpr u32 fixturePID = 0x8400F18E;
+        constexpr u32 stationaryFrame = 6011;
+        constexpr u32 wildFrame = stationaryFrame - 64;
+        constexpr u32 fixedEventFrame = stationaryFrame + 2;
+        const Profile7 plain("Perfect IV fixture", 431, 0x26739124, 12345, 17847, Game::UltraSun, false);
+        const Profile7 charm("Perfect IV fixture", 431, 0x26739124, 12345, 17847, Game::UltraSun, true);
+        auto relaxedIV = maxIV;
+        relaxedIV.back() = 0;
+        const std::vector<bool> allSlots(10, true);
+
+        auto verify = [&](std::string_view name, u32 fixtureFrame, u32 expectedEC, auto makeSearcher) {
+            for (bool atStart : { false, true })
+            {
+                auto firstTime = fixtureTime;
+                auto lastTime = fixtureTime;
+                firstTime.addSeconds(atStart ? 0 : -4);
+                lastTime.addSeconds(atStart ? 4 : 0);
+                const u32 firstFrame = atStart ? fixtureFrame : fixtureFrame - 127;
+                const u32 lastFrame = atStart ? fixtureFrame + 127 : fixtureFrame;
+
+                auto collect = [&](auto &searcher, int threads, bool reference) {
+                    searcher.startSearch(threads);
+                    std::vector<u64> hashes;
+                    bool foundFixture = false;
+                    for (const auto &result : searcher.getResults())
+                    {
+                        bool perfect = true;
+                        for (u8 iv = 0; iv < 6; ++iv)
+                        {
+                            perfect &= result.getIV(iv) == 31;
+                        }
+                        if (reference && !perfect)
+                        {
+                            continue;
+                        }
+                        hashes.push_back(hashResult<true>(result));
+                        foundFixture |= perfect && result.getSeed() == fixtureSeed && result.getFrame() == fixtureFrame
+                            && result.getDateTime() == fixtureDate && result.getEC() == expectedEC
+                            && result.getPID() == fixturePID && result.getShiny() != 0;
+                    }
+                    if (!foundFixture || searcher.getProgress() != 5 || searcher.getMaxProgress() != 5)
+                    {
+                        throw std::runtime_error(std::string(name) + " missed the Gen 7 perfect IV fixture or progress");
+                    }
+                    std::sort(hashes.begin(), hashes.end());
+                    return hashes;
+                };
+                auto reference = makeSearcher(firstTime, lastTime, firstFrame, lastFrame, relaxedIV);
+                const auto expected = collect(*reference, 1, true);
+                for (int threads : { 1, 4 })
+                {
+                    auto searcher = makeSearcher(firstTime, lastTime, firstFrame, lastFrame, maxIV);
+                    if (collect(*searcher, threads, false) != expected)
+                    {
+                        throw std::runtime_error(std::string(name) + " differed from the Gen 7 perfect IV reference");
+                    }
+                }
+            }
+        };
+
+        for (bool enabled : { false, true })
+        {
+            const Profile7 &profile = enabled ? charm : plain;
+            // Two additional PID rolls put the same shiny PID on the third attempt with the charm.
+            const u32 extraRolls = enabled ? 2 : 0;
+            const u32 expectedEC = enabled ? charmEC : fixtureEC;
+            verify("Stationary7", stationaryFrame - extraRolls, expectedEC,
+                   [&](const DateTime &first, const DateTime &last, u32 from, u32 to, const auto &ivs) {
+                       const StationaryFilter filter(ivs, maxIV, allNatures, allPowers, 255, 3, 255);
+                       return std::make_unique<StationarySearcher7>(first, last, from, to, false, 255, 13, 127, enabled, false,
+                                                                    profile, filter);
+                   });
+            verify("Wild7", wildFrame - extraRolls, expectedEC,
+                   [&](const DateTime &first, const DateTime &last, u32 from, u32 to, const auto &ivs) {
+                       const WildFilter filter(ivs, maxIV, allNatures, allPowers, allSlots, 255, 3, 255);
+                       return std::make_unique<WildSearcher7>(first, last, from, to, enabled, 13, WildType::Grass, 127, profile,
+                                                              filter);
+                   });
+            verify("Event7", enabled ? fixedEventFrame : stationaryFrame, fixtureEC,
+                   [&](const DateTime &first, const DateTime &last, u32 from, u32 to, const auto &ivs) {
+                       const EventFilter filter(ivs, maxIV, allNatures, allPowers, 255, 3, 255);
+                       const PIDType pidType = enabled ? PIDType::Specified : PIDType::Random;
+                       auto searcher = std::make_unique<EventSearcher7>(first, last, from, to, 0, pidType, profile, filter);
+                       setupEvent(*searcher);
+                       if (enabled)
+                       {
+                           searcher->setHidden(fixturePID, fixtureEC);
+                       }
+                       return searcher;
+                   });
+        }
+    }
+
     void verifySearches()
     {
         // Single-thread results in benchmark order. Gen 6 uses the 1.2.0 core with a continuous seed range,
@@ -552,6 +653,7 @@ namespace
             }
         }
         verifyGen6();
+        verifyPerfectIVSearch7();
         verifyTimeRangeAndCancellation();
     }
 }
@@ -573,11 +675,13 @@ int main(int argc, char *argv[])
     }
     const Options options { argc > 1 ? std::stoi(argv[1]) : 1, argc > 2 ? std::stoi(argv[2]) : 3, argc > 3 ? argv[3] : "" };
     const bool perfectShiny = options.workload == "perfect-shiny";
+    const bool perfectShiny7 = options.workload == "perfect-shiny7";
     if (argc > 4 || options.threads < 1 || options.repeats < 1
-        || (!perfectShiny && !options.workload.empty()
+        || (!perfectShiny && !perfectShiny7 && !options.workload.empty()
             && std::find(workloads.begin(), workloads.end(), options.workload) == workloads.end()))
     {
-        std::cerr << "Usage: SearchBenchmark [threads] [repeats] [high-iv-shiny|shiny|tight-ivs|wide|perfect-shiny]\n";
+        std::cerr << "Usage: SearchBenchmark [threads] [repeats] "
+                     "[high-iv-shiny|shiny|tight-ivs|wide|perfect-shiny|perfect-shiny7]\n";
         return 1;
     }
     std::cout << "search,workload,count,fingerprint,progress,maximum,median_ms\n";
@@ -592,6 +696,34 @@ int main(int argc, char *argv[])
                                                              false, false, profile, filter);
             });
         }
+        return 0;
+    }
+    if (perfectShiny7)
+    {
+        DateTime start(2026, 5, 11, 16, 12, 56);
+        const auto end = start.addSecs(8191);
+        constexpr u32 startFrame = 478;
+        constexpr u32 endFrame = 10000;
+        const Profile7 noCharm("Benchmark", 431, 0x26739124, 12345, 17847, Game::UltraSun, false);
+        const Profile7 charm("Benchmark", 431, 0x26739124, 12345, 17847, Game::UltraSun, true);
+        const StationaryFilter stationary(maxIV, maxIV, allNatures, allPowers, 255, 3, 255);
+        const WildFilter wild(maxIV, maxIV, allNatures, allPowers, std::vector<bool>(10, true), 255, 3, 255);
+        const EventFilter event(maxIV, maxIV, allNatures, allPowers, 255, 3, 255);
+        for (const auto &profile : { noCharm, charm })
+        {
+            measure(profile.getShinyCharm() ? "Stationary7-ShinyCharm" : "Stationary7-NoCharm", options.workload, options, [&] {
+                return std::make_unique<StationarySearcher7>(start, end, startFrame, endFrame, false, 255, 13, 127, false, false,
+                                                             profile, stationary);
+            });
+        }
+        measure("Wild7-NoCharm", options.workload, options, [&] {
+            return std::make_unique<WildSearcher7>(start, end, startFrame, endFrame, true, 13, WildType::Grass, 127, noCharm, wild);
+        });
+        measure("Event7-NoCharm", options.workload, options, [&] {
+            auto searcher = std::make_unique<EventSearcher7>(start, end, startFrame, endFrame, 0, PIDType::Random, noCharm, event);
+            setupEvent(*searcher);
+            return searcher;
+        });
         return 0;
     }
     benchmark(options);

@@ -19,6 +19,7 @@
 
 #include "SFMT.hpp"
 #include <Core/RNG/SIMD.hpp>
+#include <algorithm>
 
 SFMT::SFMT(u32 seed, u32 frames)
 {
@@ -47,7 +48,7 @@ void SFMT::initialize(u32 seed)
     sfmt[0] ^= ~inner & 1;
 }
 
-void SFMT::advanceFrames(u32 frames)
+void SFMT::advanceFrames(u64 frames)
 {
     frames = frames * 2 + index;
     while (frames >= 624)
@@ -69,6 +70,68 @@ u64 SFMT::next()
     u32 high = sfmt[index++];
     u32 low = sfmt[index++];
     return high | (static_cast<u64>(low) << 32);
+}
+
+bool SFMT::containsPerfectIVs(u64 offset, u64 count, const std::atomic_bool &searching) const
+{
+    if (count == 0 || !searching.load(std::memory_order_relaxed))
+    {
+        return false;
+    }
+
+    SFMT scan = *this;
+    scan.advanceFrames(offset);
+
+    // Every candidate start needs six outputs, including starts near the end of a block.
+    constexpr unsigned runSize = 6;
+    u64 remaining = count + runSize - 1;
+    unsigned trailing = 0;
+    while (remaining != 0 && searching.load(std::memory_order_relaxed))
+    {
+        if (scan.index == 624)
+        {
+            scan.shuffle();
+            scan.index = 0;
+        }
+        const unsigned words = static_cast<unsigned>(std::min<u64>(remaining, (624 - scan.index) / 2));
+        // The first u32 of each pair supplies the low bits returned by next().
+        const u32 *block = scan.sfmt + scan.index;
+        unsigned i = 0;
+
+        // Extend the previous block's suffix before testing windows entirely in this block.
+        while (trailing != 0 && i < words)
+        {
+            trailing = (block[2 * i] & 31) == 31 ? trailing + 1 : 0;
+            if (trailing == runSize)
+            {
+                return true;
+            }
+            ++i;
+        }
+
+        while (i + runSize <= words)
+        {
+            unsigned matched = 0;
+            while (matched < runSize && (block[2 * (i + runSize - 1 - matched)] & 31) == 31)
+            {
+                ++matched;
+            }
+            if (matched == runSize)
+            {
+                return true;
+            }
+            // A failed word eliminates every window starting at or before it.
+            i += runSize - matched;
+        }
+
+        for (; i < words; ++i)
+        {
+            trailing = (block[2 * i] & 31) == 31 ? trailing + 1 : 0;
+        }
+        scan.index += 2 * words;
+        remaining -= words;
+    }
+    return false;
 }
 
 void SFMT::shuffle()

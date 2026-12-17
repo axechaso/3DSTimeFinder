@@ -26,6 +26,12 @@ of about nine matches across the full seed space. To scan in batches, start with
 Double-click the eight-digit **Seed** in the first result column to copy it. Paste it into TinyFinder to find the
 corresponding time.
 
+## Gen 7 perfect IV searches
+
+Gen 7 Stationary, Wild, and Event searches speed up automatically when all six IV filters require 31 and the encounter
+rolls all six IVs randomly, with no guaranteed perfect IVs or fixed IVs. Use the time range and save profile as usual,
+and set the encounter options to match the game's mechanics.
+
 ## Save profiles
 
 In the Gen 6 or Gen 7 Profile Manager, create or edit a profile and choose **TSV / TRV** in the trainer information menu.
